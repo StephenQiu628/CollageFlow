@@ -135,6 +135,7 @@ export function journalScore(doc: CollageDocument, assets: AssetsMap, target: Jo
     const consistency = (editable - overridden) / (editable + uncompensated)
     const detail = [
       on ? (style.sizePt + ' pt · ' + (style.font === 'original' ? '保留字体' : style.font)) : '未统一文字',
+      on && style.mode === 'relative' && '仅核对主字号，请复查其他字号',
       !correct && '建议 ' + target.textPt + ' pt',
       !!overridden && overridden + ' 处保留原字号',
       !!uncompensated && uncompensated + ' 处文字随图放大',
@@ -202,7 +203,7 @@ export function journalScore(doc: CollageDocument, assets: AssetsMap, target: Jo
     if (bars.length) manual.push('请核对显微标尺的原始标定与单位。标尺仅对应主图。')
     manual.push('请确认标注与底图对比清晰，未遮挡标尺和实验细节。')
   }
-  const empty = doc.columns.filter(c => !c.tiles.length).length
+  const empty = doc.settings.rowCounts ? 0 : doc.columns.filter(c => !c.tiles.length).length
   const layoutNotes: string[] = []
   if (empty) layoutNotes.push('有 ' + empty + ' 个空栏')
   if (collisions.length) layoutNotes.push(collisions.length + ' 张可能重叠或越界，' + collisions.slice(0, 2).join('、'))

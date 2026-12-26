@@ -129,7 +129,41 @@ try {
   assert.deepEqual(settings.print, { widthMm, ppi })
   await click('导出高清大图')
   await verifyDialog()
-  await option('取消').click()
+  await option('按像素').click()
+  await option('3600').click()
+  const pixelSummary = /900 ppi 约 101\.6 × 50\.8 mm/
+  assert.match(await dialog.locator('.export-summary').textContent(), pixelSummary)
+  await page.getByLabel('TIFF 色彩模式').selectOption('gray')
+  await page.getByLabel('TIFF 压缩').selectOption('none')
+  await option('校对成图').click()
+  const sample = await proof.evaluate(async img => {
+    await img.decode()
+    const ctx = document.createElement('canvas').getContext('2d')
+    ctx.drawImage(img, 1, 1, 1, 1, 0, 0, 1, 1)
+    return [...ctx.getImageData(0, 0, 1, 1).data]
+  })
+  const gray = Math.round(.299 * palette[0][0] + .587 * palette[0][1] + .114 * palette[0][2])
+  assert.match(await dialog.locator('.proof-top').textContent(), pixelSummary)
+  assert.deepEqual(sample, [gray, gray, gray, 255])
+  const waitGray = page.waitForEvent('download')
+  await option('下载图片').click()
+  const result = await waitGray
+  try {
+    const file = await readFile(await result.path())
+    const tag = id => {
+      for (let p = 10; p < 10 + 12 * file.readUInt16LE(8); p += 12)
+        if (file.readUInt16LE(p) === id) return file.readUInt32LE(p + 8)
+      throw new Error('missing tag ' + id)
+    }
+    assert.deepEqual([tag(258),tag(259),tag(262),tag(277)],[8,1,1,1])
+    assert.equal(tag(256), 3600)
+    for (const id of [282, 283]) {
+      const offset = tag(id)
+      assert.equal(file.readUInt32LE(offset) / file.readUInt32LE(offset + 4), 900)
+    }
+    assert.equal(file[file.readUInt32LE(tag(273))], gray)
+  } finally { await result.delete() }
+  console.log('PASS · grayscale proof matches the single-channel uncompressed TIFF')
   console.log('PASS · refreshed project retains TIFF, physical width and resolution')
 } finally {
   await finish()

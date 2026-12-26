@@ -1,6 +1,7 @@
 import { useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { useEditor } from '../state/editor.ts'
 import { clamp } from '../engine/cropMath.ts'
+import { DEFAULT_PRINT } from '../engine/print.ts'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string
@@ -25,6 +26,8 @@ interface SliderProps {
 }
 export function Slider({ name, value, min, max, step = 1, unit = 'px', onChange, compact, disabled }: SliderProps) {
   const { begin, commit, cancel } = useEditor.getState()
+  const mmPerUnit = useEditor(({ doc: { settings } }) =>
+    (settings.print ?? DEFAULT_PRINT).widthMm / settings.canvasWidth)
   const [draft, setDraft] = useState<string | null>(null)
   const update = () => {
     if (draft !== null && draft.trim() && Number.isFinite(Number(draft))) {
@@ -43,7 +46,9 @@ export function Slider({ name, value, min, max, step = 1, unit = 'px', onChange,
   </span>
   return <div className={compact ? 'slider-row compact' : 'slider-row'}>
     <div className="flex items-center justify-between gap-2">
-      <span>{name}</span>{field}
+      <span>{name}{unit === 'px' && !compact && <span className="physical-hint">
+        {Number((value * mmPerUnit).toFixed(2))} mm
+      </span>}</span>{field}
     </div>
     <input type="range" min={min} max={max} step={step} value={value}
       aria-label={name} aria-valuetext={value + ' ' + unit} disabled={disabled}

@@ -1,5 +1,7 @@
-/** Re-space standard Matplotlib tick labels, titles and legend groups. Geometry is
- * computed on detached XML. Axes, tick marks, data paths and clip paths stay intact. */
+import { compoundBoxes } from './svgTypography.ts'
+
+/** Re-space standard Matplotlib tick labels, titles and legend groups.
+ * Axes, tick marks, data paths and clip paths stay intact. */
 interface WindowBox { x: number; y: number; w: number; h: number }
 interface Bounds { left: number; right: number; top: number; bottom: number }
 interface Run extends Bounds {
@@ -7,6 +9,7 @@ interface Run extends Bounds {
   em: number
   x: number
   y: number
+  parent: DOMMatrix
 }
 
 const number = (el: Element, name: string) => parseFloat(el.getAttribute(name) || '0')
@@ -39,35 +42,42 @@ function bounds(el: SVGTextElement, em: number) {
   }
 }
 
-function run(el: SVGTextElement): Run | undefined {
-  if (el.childElementCount || !el.textContent?.trim() || el.style.transform ||
-    el.parentElement?.closest('[transform]') || !el.hasAttribute('x') || !el.hasAttribute('y')) return
-  const x = number(el, 'x')
-  const y = number(el, 'y')
+function run(el: SVGTextElement, box?: DOMRect): Run | undefined {
+  if (!el.textContent?.trim() || el.style.transform || el.ownerSVGElement?.ownerSVGElement ||
+    (!box && (el.childElementCount || !el.hasAttribute('x') || !el.hasAttribute('y')))) return
+  const x = number(el, 'x'), y = number(el, 'y')
   const em = parseFloat(el.style.fontSize)
   if (![x,y,em].every(Number.isFinite) || em <= 0) return
-  const rect = bounds(el, em)
+  const rect = box ? { left: box.x - x, right: box.x + box.width - x,
+    top: box.y - y, bottom: box.y + box.height - y } : bounds(el, em)
   if (!rect) return
-  // A standard axis label only rotates around its own text anchor.
-  const list = el.transform.baseVal
-  let angle = 0
-  if (list.numberOfItems) {
-    const m = list.getItem(0).matrix
-    if (list.numberOfItems > 1 || Math.abs(m.a*x + m.c*y + m.e - x) > 0.02 ||
-      Math.abs(m.b*x + m.d*y + m.f - y) > 0.02 || Math.abs(Math.hypot(m.c, m.d) - 1) > 1e-5) return
-    angle = Math.atan2(m.b, m.a)
+  // Matplotlib mathtext usually positions a whole tspan group with a parent
+  // translate/rotate rather than x/y on the text. Work in plot coordinates.
+  const m = new DOMMatrix()
+  const parent = new DOMMatrix()
+  for (let n: Element | null = el; n && n !== el.ownerSVGElement; n = n.parentElement) {
+    const node = n as SVGGraphicsElement
+    if (node.style?.transform) return
+    const list = node.transform?.baseVal
+    if (!list) continue
+    for (let i = list.numberOfItems - 1; i >= 0; i--) {
+      m.preMultiplySelf(list.getItem(i).matrix)
+      if (n !== el) parent.preMultiplySelf(list.getItem(i).matrix)
+    }
   }
-  const a = Math.cos(angle)
-  const b = Math.sin(angle)
+  if (Math.abs(Math.hypot(m.c, m.d) - 1) > 1e-5 || Math.abs(m.a*m.d - m.b*m.c - 1) > 1e-5) return
+  const origin = m.transformPoint({ x, y })
   const corners = [rect.left, rect.right].flatMap(u => [rect.top,rect.bottom].map(v =>
-    ({ x: x + a * u - b * v, y: y + b * u + a * v })))
-  return { el, em, x, y, left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)),
+    m.transformPoint({ x: x + u, y: y + v })))
+  return { el, em, x: origin.x, y: origin.y, parent, left: Math.min(...corners.map(p => p.x)), right: Math.max(...corners.map(p => p.x)),
     top: Math.min(...corners.map(p => p.y)), bottom: Math.max(...corners.map(p => p.y)) }
 }
 
 function shift(r: Run, dx: number, dy: number) {
   if ((!dx && !dy) || !Number.isFinite(dx) || !Number.isFinite(dy)) return
-  r.el.setAttribute('transform', 'translate(' + dx + ' ' + dy + ') ' + (r.el.getAttribute('transform') || ''))
+  const local = r.parent.inverse().transformPoint({ x: dx, y: dy, w: 0 })
+  if (![local.x, local.y].every(Number.isFinite)) return
+  r.el.setAttribute('transform', 'translate(' + local.x + ' ' + local.y + ') ' + (r.el.getAttribute('transform') || ''))
   r.left += dx; r.right += dx; r.top += dy; r.bottom += dy
 }
 
@@ -128,19 +138,18 @@ function alignLegend(legend: Element, texts: Run[], original: Map<SVGTextElement
   const y = (top + bottom) / 2 < view.y + view.h / 2 ? top : bottom
   legend.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + k + ') translate(' + (-x) + ' ' + (-y) + ')')
   for (const t of texts) {
-    t.el.style.setProperty('font-size', t.em / k + 'px', 'important')
     t.left += (t.x - x) * (k - 1); t.right += (t.x - x) * (k - 1)
     t.top += (t.y - y) * (k - 1); t.bottom += (t.y - y) * (k - 1)
   }
 }
 
-export function layoutPlot(root: SVGSVGElement, typeset: () => void) {
+export function layoutPlot(root: SVGSVGElement, typeset: () => void, original: Map<SVGTextElement, number>) {
   const view = viewport(root)
   const axes = Array.from(root.querySelectorAll('g[id^="matplotlib.axis_"]'))
   if (!view || !axes.length) { typeset(); return }
   const all = Array.from(root.querySelectorAll<SVGTextElement>('text'))
   const legends = Array.from(root.querySelectorAll('g[id^="legend_"]'))
-  const original = new Map(all.map(el => [el, parseFloat(el.style.fontSize)]))
+  if (all.length > 2000) { typeset(); return }
   const transforms = new Map([...all, ...legends].map(el => [el, el.getAttribute('transform')]))
   let current = view.w
   // Enlarging a viewBox also changes text scale. Re-solve against the new viewBox
@@ -151,7 +160,8 @@ export function layoutPlot(root: SVGSVGElement, typeset: () => void) {
       else el.setAttribute('transform', value)
     }
     typeset()
-    const runs = all.map(run).filter((r): r is Run => !!r)
+    const boxes = compoundBoxes(root)
+    const runs = all.map(el => run(el, boxes.get(el))).filter((r): r is Run => !!r)
     if (!runs.length || runs.length > 2000) return
     for (const axis of axes) alignAxis(axis, runs.filter(t => axis.contains(t.el)))
     for (const legend of legends) alignLegend(legend, runs.filter(t => legend.contains(t.el)), original, view)
@@ -164,7 +174,12 @@ export function layoutPlot(root: SVGSVGElement, typeset: () => void) {
     const factor = Math.min(1.8, Math.max((right - left) / view.w, (bottom - top) / view.h))
     const w = view.w * factor
     const h = view.h * factor
-    if (Math.abs(w - current) < view.w * 0.0001 || step === 6) return
+    if (Math.abs(w - current) < view.w * 0.0001 || step === 6) {
+      // Legend groups may have grown. Compensate all their text, including
+      // nested script glyphs, from the original type metrics.
+      if (legends.length) typeset()
+      return
+    }
     setViewport(root, { x: (right + left - w) / 2, y: (top + bottom - h) / 2, w, h })
     current = w
   }

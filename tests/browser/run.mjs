@@ -3,6 +3,9 @@ import { fileURLToPath } from 'node:url'
 
 // Each suite gets a fresh process, browser profile, downloads and IndexedDB.
 const suites = [
+  'vector',
+  'desktop',
+  'rows',
   'editor', 'export', 'edge', 'recovery', 'splits', 'print', 'insets',
   'replace', 'labels', 'svg', 'typeset', 'project', 'preset', 'inset-text',
   'photos', 'tiff', 'text-review', 'journal', 'annotations', 'paper-checks', 'editing-notes', 'scale',

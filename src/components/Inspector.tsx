@@ -1,6 +1,6 @@
 import {
   BookOpenCheck, Check, Columns3, Crop, Grid2X2, Image, LayoutTemplate, Pipette, RotateCcw,
-  RotateCw, SlidersHorizontal, Trash2, X,
+  RotateCw, Rows3, SlidersHorizontal, Trash2, X,
 } from 'lucide-react'
 import { changeSettings, changeTile, findTile, originalAspect, removeTile, resetCrop } from '../engine/document.ts'
 import { isCropped } from '../engine/layout.ts'
@@ -10,6 +10,8 @@ import { defaultSettings, type PhotoTile, type Settings } from '../types/collage
 import { IconButton, Slider } from './Controls.tsx'
 import { useLayoutEffect, useRef } from 'react'
 import { arrangeGrid } from '../engine/grid.ts'
+import { arrangeRows } from '../engine/rows.ts'
+import { RowSettings } from './RowSettings.tsx'
 import { paperPreset } from '../engine/paperPreset.ts'
 import { journalById } from '../engine/journals.ts'
 import { marks } from '../engine/annotations.ts'
@@ -85,6 +87,7 @@ function CanvasSettings({ busy, onJournal }: { busy: boolean; onJournal: () => v
   const { gap, padding, borderRadius, backgroundColor } = doc.settings
   const set = (patch: Partial<Settings>) => edit(d => changeSettings(d, patch))
   const grid = !!doc.settings.grid
+  const rows = doc.settings.rowCounts
   const empty = !doc.columns.some(c => c.tiles.length)
   return <>
     <section>
@@ -99,12 +102,15 @@ function CanvasSettings({ busy, onJournal }: { busy: boolean; onJournal: () => v
       </div>
       <div className="inspector-body canvas-settings">
         <div className="layout-choice grid grid-cols-2 gap-1.5">
-          <button className="btn small" aria-pressed={!grid} onClick={() => { if (grid) set({ grid: false }) }}>
+          <button className="btn small" aria-pressed={!grid} onClick={() => { if (grid) set({ grid: false, rowCounts: undefined }) }}>
             <Columns3/>自由分栏</button>
-          <button className="btn small" aria-pressed={grid} title="等宽排成多行，保留原图比例"
+          <button className="btn small" aria-pressed={grid && !rows} title="等宽排成多行，保留原图比例"
             onClick={() => edit(d => arrangeGrid(d))}><Grid2X2/>网格对齐</button>
+          <button className="btn small row-choice" aria-pressed={!!rows} title="自定每行图数，按比例铺满版宽"
+            onClick={() => edit(d => arrangeRows(d, rows ?? [d.columns.length]))}><Rows3/>按行等高</button>
         </div>
-        {grid && <div className="grid-hint setting-hint">保留各图比例，按行对齐。
+        {rows && <RowSettings key={rows.join()} />}
+        {grid && !rows && <div className="grid-hint setting-hint">保留各图比例，按行对齐。
           <button className="text-action" onClick={() => edit(d => arrangeGrid(d))}>补齐空位</button>
         </div>}
         <Slider name="间距" min={0} max={64} value={gap} onChange={gap => set({ gap })}/>
@@ -142,8 +148,8 @@ function CanvasSettings({ busy, onJournal }: { busy: boolean; onJournal: () => v
         </p>}
         <button className="btn small w-full mt-2 paper-preset" disabled={busy || !doc.poolAssetIds.length}
           onClick={() => edit(paperPreset)}><LayoutTemplate/>一键论文排版</button>
-        <p className="setting-hint mt-2">{empty ? '导入后按素材顺序排成网格' : '将画布上的图片对齐为网格'}，应用白底直角和图外编号。</p>
-        <p className="setting-hint mt-2">选中图片可拆分图格、插入小图或替换原图。</p>
+        <p className="setting-hint mt-2">{rows ? '保留每行图数' : empty ? '导入后按素材顺序排成网格' : '将画布上的图片对齐为网格'}，应用白底直角和图外编号。</p>
+        <p className="setting-hint mt-2">选中图片可拆分图格、插入小图或替换原图。按住 Option / Alt 再拖动可互换图块，拆分图整组移动。</p>
       </div>
     </section>
   </>

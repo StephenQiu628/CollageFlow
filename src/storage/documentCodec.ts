@@ -1,5 +1,6 @@
 import type { Annotation, CollageDocument, CropState, PhotoTile, Settings } from '../types/collage.ts'
 import { journalById } from '../engine/journals.ts'
+import { validRowCounts } from '../engine/rows.ts'
 
 const validNumber = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max
 const fraction = (v: number) => validNumber(v, 0, 1)
@@ -12,6 +13,7 @@ const validCrop = (c: CropState) => c && [0, 90, 180, 270].includes(c.rotation)
 
 function validSettings(s: Settings) {
   if (!s || !optionalFlag(s.grid)) return false
+  if (s.rowCounts !== undefined && (!s.grid || !validRowCounts(s.rowCounts))) return false
   const { print, exportMode, labels: l, svgText: v } = s
   const j = s.journal
   if (j !== undefined && (!j || typeof j.id !== 'string' || !/^[a-z0-9-]{1,48}$/.test(j.id)
@@ -31,6 +33,7 @@ function validSettings(s: Settings) {
     || !['tl', 'tr', 'bl', 'br'].includes(l.corner) || !validNumber(l.inset, 0, 64)
     || !validColor(l.color) || !['none', 'white', 'black'].includes(l.backing))) return false
   if (v !== undefined && (!v || !optionalFlag(v.spacing) || typeof v.enabled !== 'boolean' || !validNumber(v.sizePt, 3, 36)
+    || (v.mode !== undefined && !['uniform', 'relative', 'flat'].includes(v.mode))
     || (v.font !== 'original' && !validFont(v.font)))) return false
   return s.canvasWidth === 1200 && validNumber(s.gap, 0, 64) && validNumber(s.padding, 0, 100)
     && validNumber(s.borderRadius, 0, 48) && validColor(s.backgroundColor)

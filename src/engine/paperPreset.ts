@@ -9,7 +9,7 @@ export function paperPreset(doc: CollageDocument): CollageDocument {
   if (!doc.poolAssetIds.length) return doc
   const cells = doc.columns.reduce((n, c) => n + c.tiles.length, 0)
   const count = Math.min(doc.columns.length, cells || doc.poolAssetIds.length)
-  let grid = arrangeGrid(doc, count)
+  let grid = doc.settings.rowCounts ? doc : arrangeGrid(doc, count)
   if (!cells) grid = appendGrid(grid, doc.poolAssetIds.map(id => newTile(id)))
   const l = grid.settings.labels ?? defaultLabels
   const labels = { ...l, enabled: true, outside: true }

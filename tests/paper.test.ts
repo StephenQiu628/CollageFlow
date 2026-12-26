@@ -10,6 +10,7 @@ import { computeLayout } from '../src/engine/layout.ts'
 import { clearCanvas, paperPreset } from '../src/engine/paperPreset.ts'
 import { replaceTileAsset } from '../src/engine/replace.ts'
 import { compose, svgStyle, viewScale, withImportedText } from '../src/engine/svgText.ts'
+import { fontPixels, mainSize } from '../src/engine/svgTypography.ts'
 import { resetSvgExceptions, svgExceptions } from '../src/engine/typography.ts'
 import { parseDocument } from '../src/storage/documentCodec.ts'
 import { newDocument, newTile, type PhotoAsset } from '../src/types/collage.ts'
@@ -23,6 +24,16 @@ const paths = { ...main, id: 'paths', name: 'paths.svg', svg: { texts: 0, embedd
 const photo = { id: 'photo', name: 'photo.png', mimeType: 'image/png', naturalWidth: 900, naturalHeight: 900 }
 const assets = { main, detail, paths, photo }
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-7, a + ' ≠ ' + b)
+
+test('SVG type hierarchy uses CSS units, inherited script ratios and the common label size', () => {
+  near(fontPixels('12pt', 20), 16)
+  near(fontPixels('0.7em', 20), 14)
+  near(fontPixels('65%', 20), 13)
+  near(fontPixels('1.2mm', 20), 1.2 * 96 / 25.4)
+  near(fontPixels('inherit', 20), 20)
+  near(mainSize([9, 11, 12, 18, 11, 11, NaN]), 11)
+  near(mainSize([19, 12, 9]), 12)
+})
 
 function mixedPanels() {
   const doc = newDocument()
@@ -301,6 +312,7 @@ test('paper settings and nested panel fields survive JSON and malformed edits ar
     'fractional start': d => { d.settings.labels!.start = 0.5 },
     'start beyond Roman range': d => { d.settings.labels!.start = 4000 },
     'non-boolean spacing': d => Object.assign(d.settings.svgText!, { spacing: 0 }),
+    'invalid SVG size hierarchy': d => Object.assign(d.settings.svgText!, { mode: 'unknown' }),
     'unsupported typeface': d => Object.assign(d.settings.svgText!, { font: 'unsupported' }),
     'overlarge margin': d => { d.columns[0].tiles[0].split!.second.svgAdjust!.margin = 31 },
     'noncanonical text index': d => { d.columns[0].tiles[0].split!.second.svgAdjust!.offsets['01'] = { x: 0, y: 0 } },

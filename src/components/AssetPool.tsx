@@ -15,6 +15,7 @@ function Asset({ asset, count, close }: { asset: PhotoAsset; count: number; clos
     id: 'asset-' + asset.id, data: { type: 'asset', assetId: asset.id },
   })
   const { edit, select } = useEditor.getState()
+  const rows = useEditor(s => !!s.doc.settings.rowCounts)
   function add() {
     const tile = newTile(asset.id)
     edit(doc => distribute(doc, useEditor.getState().assets, [tile]))
@@ -38,7 +39,7 @@ function Asset({ asset, count, close }: { asset: PhotoAsset; count: number; clos
         onClick={() => edit(doc => ({ ...doc, poolAssetIds: doc.poolAssetIds.filter(id => id !== asset.id) }))}>
         <X/>
       </IconButton>}
-      <IconButton className="quick-add" label={'追加到最短栏 · ' + asset.name} onClick={add}><Plus/></IconButton>
+      <IconButton className="quick-add" label={(rows ? '追加到行末 · ' : '追加到最短栏 · ') + asset.name} onClick={add}><Plus/></IconButton>
     </div>
     <div className="asset-name" title={asset.name}>{asset.name}</div>
   </li>
@@ -100,7 +101,8 @@ export function AssetPool({ collapsed, drawer, toggle, dismiss, upload, folder, 
             <Check/><span>所有素材均已使用</span>
             <button className="text-action" onClick={() => setUnused(false)}>查看全部素材</button>
           </> : <>
-            <CirclePlus/><span>导入后，拖入任意栏</span><span>点击 + 添加至最短栏</span>
+            <CirclePlus/><span>导入后，拖入画布</span>
+            <span>{doc.settings.rowCounts ? '点击 + 追加到行末' : '点击 + 添加至最短栏'}</span>
           </>}
         </div>}
       </div>

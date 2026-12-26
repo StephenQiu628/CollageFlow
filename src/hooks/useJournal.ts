@@ -42,7 +42,7 @@ export function useTextCheck(base: CollageDocument, assets: AssetsMap) {
         const style = svgStyle(asset, tile, width, doc.settings)
         const source = sources.get(asset.id)
         if (!source || !style) return '文字需人工核对'
-        const key = JSON.stringify([tile.id, style.fontPx.toPrecision(8), style.font, style.spacing])
+        const key = JSON.stringify([tile.id, style.fontPx.toPrecision(8), style.font, style.mode, style.spacing])
         if (metrics.has(key)) return metrics.get(key)!
         try {
           const { targets } = buildSvg(source, asset, style, true)

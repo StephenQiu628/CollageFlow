@@ -27,6 +27,7 @@ export function usePhotoPreview(asset: PhotoAsset, active: boolean, displayWidth
   const style = svgStyle(asset, tile, displayWidth, settings, inset)
   const fontPx = style && Number(style.fontPx.toPrecision(9))
   const font = style?.font
+  const mode = style?.mode
   const spacing = !!style?.spacing
   const adjust = style?.adjust
   const textZoom = style?.textZoom ?? 1
@@ -37,7 +38,7 @@ export function usePhotoPreview(asset: PhotoAsset, active: boolean, displayWidth
       try {
         const original = await originalBlob(asset.id)
         if (!alive) return
-        const blob = svg ? await svgPlacement(original, asset, font && fontPx ? { font, fontPx, spacing, adjust, textZoom } : undefined) : original
+        const blob = svg ? await svgPlacement(original, asset, font && fontPx ? { font, fontPx, mode, spacing, adjust, textZoom } : undefined) : original
         if (alive) setDetail({ id: asset.id, blob })
       } catch {
         if (alive) setDetail(undefined) // Export errors never silently substitute a preview.
@@ -45,7 +46,7 @@ export function usePhotoPreview(asset: PhotoAsset, active: boolean, displayWidth
     }
     const timer = window.setTimeout(update, svg && useEditor.getState().initial ? 70 : 0)
     return () => { alive = false; clearTimeout(timer) }
-  }, [enabled, asset, svg, fontPx, font, spacing, adjust, textZoom])
+  }, [enabled, asset, svg, fontPx, font, mode, spacing, adjust, textZoom])
   const url = useImageUrl(enabled && detail?.id === asset.id ? detail.blob : undefined)
   return url ?? asset.thumbUrl
 }

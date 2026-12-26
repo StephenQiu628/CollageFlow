@@ -106,4 +106,55 @@ try {
   assert.equal(await el('.svg-list li').count(),3)
   assert.deepEqual(outgoing,[])
   console.log('PASS · original byte retention, disable and per-tile exceptions, crop zoom, no text, offline')
+
+  await click('清空工程')
+  await el('dialog .destructive').click()
+  await click('1 栏')
+  const chemistry = svg('chemistry', 'viewBox="0 0 400 220"', `
+    <style>.body {font: 10px Arial} .sub {font-size: 70%} .math {font-family: STIXGeneral}</style>
+    <text id="heading" x="140" y="20" font-size="15">Caption</text>
+    <text id="gas" x="140" y="48" class="body">CO<tspan class="sub" baseline-shift="sub">2</tspan></text>
+    <text id="power" x="140" y="72" font-size="10">10<tspan font-size=".65em" dy="-4">5</tspan></text>
+    <text id="math" x="140" y="96" font-size="10">T<tspan style="font-size:7px" class="math" dy="2">g</tspan></text>
+    <g id="matplotlib.axis_1">
+      <g id="xtick_1"><use x="160" y="180"/><text x="160" y="189" font-size="10">2</text></g>
+      <g transform="translate(120 191)"><text id="axis"><tspan x="0" y="0" font-size="10">cm</tspan><tspan x="16" y="-4" font-size="7">−1</tspan></text></g>
+    </g>`)
+  await upload([chemistry])
+  await click('追加到最短栏 · chemistry.svg')
+  await click('SVG 文字')
+  if (await button('统一 SVG 文字').getAttribute('aria-pressed') === 'false') await click('统一 SVG 文字')
+  await field('SVG 字体').selectOption('Arial')
+  await num('SVG 字号', 15)
+  const hierarchy = field('SVG 字号层级')
+  const measures = async () => {
+    await page.waitForTimeout(180)
+    return tile(0).locator('.tile-surface img').evaluate(async img => {
+      const doc = new DOMParser().parseFromString(await (await fetch(img.src)).text(),'image/svg+xml')
+      const get = selector => doc.querySelector(selector)
+      const size = selector => parseFloat(get(selector).style.fontSize)
+      const ratio = id => size(id+' tspan')/size(id)
+      return { gas:ratio('#gas'),power:ratio('#power'),sub:ratio('#math'),heading:size('#heading')/size('#gas'),
+        symbol:get('#math tspan').style.fontFamily, axis:get('#axis').getAttribute('transform'),
+        offset:parseFloat(get('#axis tspan+tspan').getAttribute('x'))/size('#axis tspan'),
+        shift:parseFloat(get('#power tspan').getAttribute('dy'))/size('#power') }
+    })
+  }
+  const uniform = await measures()
+  near(uniform.gas,.7,.001)
+  near(uniform.power,.65,.001)
+  near(uniform.sub,.7,.001)
+  near(uniform.heading,1,.001)
+  near(uniform.offset,1.6,.001)
+  near(uniform.shift,-.4,.001)
+  assert.match(uniform.symbol,/STIXGeneral/)
+  assert.match(uniform.axis,/translate/)
+  await hierarchy.selectOption('flat')
+  near((await measures()).gas,1,.001)
+  await hierarchy.selectOption('relative')
+  near((await measures()).heading,1.5,.001)
+  await reload()
+  near((await measures()).heading,1.5,.001)
+  assert.deepEqual(outgoing,[])
+  console.log('PASS · tspan scripts, symbol font, grouped mathtext spacing, scaled offsets and persistent modes')
 } catch (e) { await snap('failed-svg'); throw e } finally { await finish() }

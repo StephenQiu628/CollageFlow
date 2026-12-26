@@ -10,13 +10,20 @@ Arrange plots, micrographs and sample photos together. Drag panels to reorder th
 
 **Try the built-in example.** [Download the standalone HTML file](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/index.html) and open it in Chrome. The interface is in Simplified Chinese. In an empty project, click **SVG 论文示例** (paper example). Open **SVG 文字** (SVG text), change 8 pt to 10 pt, then click **校对** (proof) to inspect the axes and legends. The three PNG field maps and three SVG plots use mathematical functions for demonstration.
 
+## New in 1.1
+
+- **Mix row lengths.** Under **排版 → 按行等高**, enter `1+3` for a full-width panel over a row of three, or try `2+3+4`. Each row takes one to six groups. A split counts as one group. The last count repeats for any remaining panels. With exactly five unsplit panels, **左 1 右 4** stacks two pairs beside the first panel. Interior seams can differ with the source aspect ratios.
+- **Keep scientific notation legible.** Under **SVG 文字 → 层级**, the default matches body text while retaining relative script sizes. The proportional option scales around the most common size, preserving title and legend hierarchy. The last option forces all text to the same size, including scripts, as in 1.0. Review complex formulas at high zoom.
+- **Measure directly on the original.** In **标注 → 显微标尺**, trace the instrument bar, zoom in and drag or nudge the endpoints. Enter its known length, unit and desired bar length. Use a reliable reference.
+- **Review on smaller screens.** Dialog actions stay accessible. Drag a magnified proof to pan. The status bar shows physical size and output pixel dimensions.
+
 ## Choose a download
 
 | Edition | Getting started |
 | --- | --- |
 | [Standalone HTML](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/index.html) | Save the single file and open it in Chrome. No app installation needed. |
-| [macOS universal DMG](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.0.0-macOS-universal.dmg) | For Apple silicon and Intel Macs with macOS 14 or later. Drag CollageFlow into Applications and launch it from there. This build has an ad hoc signature and has not been notarized by Apple. |
-| [Windows x64 portable EXE](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.0.0-Windows-x64.exe) | Run the executable directly. Requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The executable is unsigned, so Windows may show an unknown publisher warning. The file structure and dependencies have been checked. This build still needs testing on Windows. |
+| [macOS universal DMG](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.1.0-macOS-universal.dmg) | For Apple silicon and Intel Macs with macOS 14 or later. Drag CollageFlow into Applications and launch it from there. This build has an ad hoc signature and has not been notarized by Apple. |
+| [Windows x64 portable EXE](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.1.0-Windows-x64.exe) | Run the executable directly. Requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The executable is unsigned, so Windows may show an unknown publisher warning. The file structure and dependencies have been checked. This build still needs testing on Windows. |
 
 **Switching editions or computers.** Each edition keeps its own autosaved project. Choose **保存副本** (save a copy) in the original editor, then **打开工程** (open project) in the new one and select the `.collageflow` file. Desktop editions use the system save dialog for projects and images.
 
@@ -26,7 +33,7 @@ Arrange plots, micrographs and sample photos together. Drag panels to reorder th
 2. **Arrange.** Drag images to the canvas and follow the blue insertion line. Alternatively, click **一键论文排版** (paper layout) to create a white grid with square corners and external labels. An empty canvas uses all files in library order. An existing layout uses only the panels already on the canvas.
 3. **Set the final width.** Open **期刊排版** (journal layout). On small screens, use **排版 → 论文排版 → 期刊排版与评分**. Select a publisher, journal, width and artwork type. Compare **当前排版** (current layout) with **适配方案** (proposal). Click the preview to enlarge it. Choose **保留现有栏宽和分组** to preserve your column widths and groups.
 4. **Check the text.** Set the font and point size under **SVG 文字**. Use **子图编号** (panel labels) to set numbering order, style and position. Add arrows, text or calibrated scale bars under **标注** (annotations).
-5. **Save and export.** Save a `.collageflow` copy for future edits. Open **导出高清大图 → 校对成图** (export → proof), click any area to inspect it at 100%, then click **下载图片** to save the finished PNG, TIFF, JPG or WebP.
+5. **Save and export.** Save a `.collageflow` copy for future edits. Open **导出高清大图 → 校对成图** (export → proof), click any area to inspect it at 100%, then click **下载图片** to save the finished SVG, PNG, TIFF, JPG or WebP.
 
 ## Arrange panels and insets
 
@@ -78,13 +85,15 @@ The editor compares the current arrangement with grids of up to six columns. It 
 
 - **Confirm the artwork type.** A PNG or JPEG can contain line art. In mixed figures the editor estimates raster components as photographs. Check rasterized lines separately.
 - **Inspect low-resolution warnings.** Click **查看明细** (details), then a filename to locate the affected panel or inset. Effective ppi depends on original pixels, cropping, zoom and printed size. The estimated source dimensions assume the same aspect ratio and framing. Use a higher-resolution original, reduce magnification or print the panel smaller. Raising export ppi alone cannot recover missing detail.
-- **Check delivery requirements.** Exports are flattened RGB images. Keep original artwork for journals requiring editable vectors, layers, grayscale or CMYK. Use the Nature preset for proofing. Confirm width and type size with the editor for Polymer Journal. Check any restrictions on combined panels and insets.
+- **Check delivery requirements.** Use SVG for editable artwork or TIFF for single-channel grayscale. Keep your originals. Prepare PDF, CMYK or specific layered formats separately. Use the Nature preset for proofing. Confirm width and type size with the editor for Polymer Journal. Check any restrictions on combined panels and insets.
 
 ## Output and project files
 
 **按版面** (print size) computes pixel width as `ceil(width in mm × ppi / 25.4)`. A 180 mm figure is 2,126 px wide at 300 ppi or 4,252 px at 600 ppi. PNG, JPG and TIFF include resolution metadata. WebP uses ppi to determine pixel dimensions only. **按像素** (pixel size) defaults to a 2,400 px PNG and also offers 1,200 px, 3,600 px and custom widths.
 
-PNG and TIFF use lossless encoding. TIFF is 8-bit RGB per channel and the proof uses a lossless preview of the same canvas. JPG and WebP have adjustable quality. The final image uses the originals and excludes editing handles and guides. The maximum side length is 32,767 px, or 16,383 px for WebP. A separate limit of about 100 megapixels applies. Reduce the width if memory is low.
+**SVG export.** Select SVG in **导出高清大图** and set the physical width in millimeters. This standalone file retains common static vector paths, editable text, labels, annotations, scale bars and inset guides. It embeds the original raster files, including hidden cropped areas and potentially camera metadata. Review before sharing. Fonts are not embedded. Complex styles, external resources, filters and dynamic elements have limited support. Check the result in your target editor. SVG applies to this export only. Journal scoring uses the raster preset.
+
+PNG and TIFF use lossless encoding. TIFF offers 8-bit RGB per channel or single-channel 8-bit grayscale with Deflate or no compression. The proof uses a lossless preview of the same canvas. Check the contrast of colored lines and labels in grayscale. JPG and WebP have adjustable quality. The final image uses the originals and excludes editing handles and guides. The maximum side length is 32,767 px, or 16,383 px for WebP. A separate limit of about 100 megapixels applies. Reduce the width if memory is low.
 
 The editor autosaves one current project, including source files and thumbnails, to local IndexedDB. Wait for **已保存到本机** (saved locally). Private browsing, a different profile or cleared site data can make the project unavailable. Avoid editing in multiple windows. Copying the HTML alone leaves your project behind. Save a copy before opening another project.
 
@@ -94,6 +103,9 @@ The editor autosaves one current project, including source files and thumbnails,
 | --- | --- |
 | Save a copy, open a project, paste an image | Cmd/Ctrl + S, O, V |
 | Undo, redo | Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z |
+| Zoom in, zoom out, fit window | Cmd/Ctrl with +, − or 0 |
+| Pan the canvas | Space and drag, or drag with the middle mouse button |
+| Swap two panels or split groups | Hold Option/Alt while dragging one onto the other |
 | Move the selected panel | Option/Alt + arrow keys |
 | Nudge a mark, move faster | Arrow keys, Shift + arrow keys |
 | Duplicate a mark | Cmd/Ctrl + D |

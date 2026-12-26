@@ -1,4 +1,5 @@
 import type { SvgAdjust } from '../types/collage.ts'
+import { compoundBoxes } from './svgTypography.ts'
 
 export interface TextTarget {
   id: string
@@ -50,7 +51,7 @@ function local(el: SVGGraphicsElement) {
 }
 
 let context: CanvasRenderingContext2D | null
-function extent(el: SVGTextElement, m: DOMMatrix, size: Size, id: string): TextTarget | undefined {
+function extent(el: SVGTextElement, m: DOMMatrix, size: Size, id: string, box?: DOMRect): TextTarget | undefined {
   const title = el.textContent?.trim()
   if (!title || el.closest('defs,symbol,clipPath,mask,pattern,[display="none"],[visibility="hidden"]') ||
       el.style.display === 'none' || el.style.visibility === 'hidden') return
@@ -81,8 +82,9 @@ function extent(el: SVGTextElement, m: DOMMatrix, size: Size, id: string): TextT
   const descent = Math.max(measure.actualBoundingBoxDescent / 200, 0.04)
   const baseY = y + (['middle', 'central'].includes(baseline) ? (ascent - descent) / 2 :
     ['hanging', 'text-before-edge'].includes(baseline) ? ascent : 0) * em
-  const corners = [left, left + width].flatMap(x =>
-    [baseY - em * ascent, baseY + em * descent].map(y => m.transformPoint({ x, y })))
+  const horizontal = box ? [box.x, box.x + box.width] : [left, left + width]
+  const vertical = box ? [box.y, box.y + box.height] : [baseY - em * ascent, baseY + em * descent]
+  const corners = horizontal.flatMap(x => vertical.map(y => m.transformPoint({ x, y })))
   const xx = corners.map(p => p.x / size.naturalWidth)
   const yy = corners.map(p => p.y / size.naturalHeight)
   const x0 = Math.min(...xx), y0 = Math.min(...yy), x1 = Math.max(...xx), y1 = Math.max(...yy)
@@ -105,6 +107,7 @@ export function offsetText(root: SVGSVGElement, size: Size, offsets: SvgAdjust['
     return matrix
   }
   const texts = root.querySelectorAll<SVGTextElement>('text')
+  const boxes = locate ? compoundBoxes(root) : undefined
   texts.forEach((el, index) => {
     const id = String(index)
     const delta = offsets[id]
@@ -125,7 +128,7 @@ export function offsetText(root: SVGSVGElement, size: Size, offsets: SvgAdjust['
       }
     }
     if (locate) {
-      const target = extent(el, p.multiply(local(el)), size, id)
+      const target = extent(el, p.multiply(local(el)), size, id, boxes?.get(el))
       if (target) result.push(target)
     }
   })

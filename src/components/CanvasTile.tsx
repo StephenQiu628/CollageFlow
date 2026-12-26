@@ -92,7 +92,10 @@ export const CanvasTile = memo(function CanvasTile({ tile, asset, rect, top, lef
       onClick={e => { e.stopPropagation(); if (!cropping) select(id) }}
       onDoubleClick={e => { e.stopPropagation(); select(id, true) }}
       onKeyDown={e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(id, !cropping) }
+        if (e.key === 'Enter') { e.preventDefault(); select(id, !cropping) }
+      }}
+      onKeyUp={e => {
+        if (e.key === ' ') { e.preventDefault(); select(id, !cropping) }
       }}>
       <img draggable={false} alt={asset.name} src={preview} style={{
         position: 'absolute', width: draw.imageWidth, height: draw.imageHeight,

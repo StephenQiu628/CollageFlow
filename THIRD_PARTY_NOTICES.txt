@@ -1,5 +1,5 @@
 ==========================================================================
-CollageFlow 1.0.0  /  Third-party notices  /  第三方软件声明
+CollageFlow 1.1.0  /  Third-party notices  /  第三方软件声明
 ==========================================================================
 
 These notices relate to the third-party components listed below. They do

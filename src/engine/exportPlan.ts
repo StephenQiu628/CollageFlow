@@ -36,15 +36,16 @@ export function rasterBounds(rect: TileRect): TileRect {
 }
 
 export function exportPlan(
-  doc: CollageDocument, assets: AssetsMap, width: number, format = doc.settings.exportFormat,
+  doc: CollageDocument, assets: AssetsMap, width: number, format: Settings['exportFormat'] | 'image/svg+xml' = doc.settings.exportFormat,
 ) {
+  const vector = format === 'image/svg+xml'
   const edge = format === 'image/webp' ? MAX_WEBP_EDGE : MAX_EDGE
   if (!Number.isInteger(width) || width < 1 || width > MAX_EDGE) {
     throw new RangeError('请输入 1 至 ' + edge + ' 之间的整数宽度')
   }
   const layout = computeLayout(doc, assets, width)
-  const height = Math.max(1, pixelEdge(layout.totalHeight))
-  if (width > edge || height > edge || height * width > MAX_PIXELS) {
+  const height = vector ? layout.totalHeight : Math.max(1, pixelEdge(layout.totalHeight))
+  if (!vector && (width > edge || height > edge || height * width > MAX_PIXELS)) {
     const aspect = layout.totalHeight / width
     const safeWidth = Math.floor(Math.min(edge, edge / aspect, Math.sqrt(MAX_PIXELS / aspect)))
     if (format === 'image/webp' && height <= MAX_EDGE && height * width <= MAX_PIXELS) {
@@ -77,7 +78,7 @@ export function exportPlan(
     if (scale > 1.000001 && asset.mimeType !== 'image/svg+xml') upscaled++
     if (asset.mimeType !== 'image/svg+xml') maxScale = Math.max(scale, maxScale)
     if (draw.maxPanX > 1e-6 || draw.maxPanY > 1e-6) cropped++
-    const rect = rasterBounds(ideal)
+    const rect = vector ? ideal : rasterBounds(ideal)
     const insets = insetGeometry(tile, ideal, draw, assets, layout.ratioScale)
     for (const g of insets) {
       if (g.asset.mimeType === 'image/svg+xml') continue
@@ -106,7 +107,7 @@ export function exportPlan(
   const annotations = placeMarks(doc, layout, assets)
   for (const { ink, owner } of annotations) {
     if (!ink.bar || !owner) continue
-    const issue = ink.bar.error || (ink.bar.span < 1 ? '标尺不足一个输出像素，请增大输出尺寸或标尺长度。' : '')
+    const issue = ink.bar.error || (!vector && ink.bar.span < 1 ? '标尺不足一个输出像素，请增大输出尺寸或标尺长度。' : '')
     if (issue) throw new Error((labels[owner] || assets[layout.tiles[owner].assetId].name) + ' · ' + issue)
   }
   return {

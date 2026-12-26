@@ -109,7 +109,8 @@ function Proof({ doc, report, names }: {
         pending ? <LoaderCircle className="spin"/> : <span>无法生成缩略图，请检查素材和尺寸。</span>}
     </button>
     <div className="journal-dimensions">
-      <span>{doc.columns.length} 栏 · {doc.settings.grid ? '等宽网格' : '自由分栏'} · {format(report.width)} × {format(report.height)} mm</span>
+      <span>{doc.settings.rowCounts ? '按行等高' :
+        doc.columns.length + ' 栏 · ' + (doc.settings.grid ? '等宽网格' : '自由分栏')} · {format(report.width)} × {format(report.height)} mm</span>
       <span>{report.pixelWidth} × {report.pixelHeight} px</span>
     </div>
     <Report value={report} names={names} locate={setEnlarged}/>
@@ -249,7 +250,7 @@ export function JournalDialog({ close, done }: { close: () => void; done: (text:
           <select className="journal-select" aria-label="子图布局" value={flow}
             onChange={e => { const v = e.target.value; setOriginal(false); setFlow(v === 'auto' || v === 'keep' ? v : Number(v)) }}>
             <option value="auto">自动比较当前排版和 1–{Math.min(total, 6)} 栏</option>
-            <option value="keep">保留现有栏宽和分组</option>
+            <option value="keep">{base.settings.rowCounts ? '保留等高行和分组' : '保留现有栏宽和分组'}</option>
             {Array.from({ length: Math.min(total, 6) }, (_, i) => <option key={i} value={i + 1}>等宽网格 · {i + 1} 栏</option>)}
           </select>
         </label>

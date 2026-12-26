@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Check, CircleAlert, X } from 'lucide-react'
 import { newDocument } from './types/collage.ts'
-import { autoFill, slotAt, type Slot } from './engine/document.ts'
+import { autoFill, slotAt, swapAt, type Slot } from './engine/document.ts'
 import { clearCanvas } from './engine/paperPreset.ts'
 import { computeLayout } from './engine/layout.ts'
 import { panels } from './engine/panels.ts'
@@ -85,20 +85,22 @@ function App() {
   const layout = useMemo(() => computeLayout(doc, assets, reference.totalWidth * zoom), [doc, assets, reference, zoom])
   const height = empty ? emptyHeight * zoom : layout.totalHeight
   const anchorY = initial ? Math.max(0, (size.height - fitHeight * zoom) / 2 - (small ? 14 : 34)) : undefined
-  const locate = useCallback(({ x, y }: Point) => {
+  const locate = useCallback(({ x, y, swapFrom }: Point) => {
     const bounds = paperRef.current?.getBoundingClientRect()
     const stage = stageRef.current?.getBoundingClientRect()
     if (!bounds || !stage || x < stage.left || x > stage.right || y < stage.top || y > stage.bottom) return null
     if (x < bounds.left - 6 || x > bounds.right + 6 || y < bounds.top - 6 || y > bounds.bottom + 6) return null
-    return slotAt(doc, layout, x - bounds.left, y - bounds.top)
+    return swapFrom ? swapAt(doc, layout, x - bounds.left, y - bounds.top, swapFrom)
+      : slotAt(doc, layout, x - bounds.left, y - bounds.top)
   }, [doc, layout])
   const mark = useCallback((where: Slot | null) => {
-    setSlot(old => old?.columnId === where?.columnId && old?.index === where?.index ? old : where)
+    setSlot(old => old?.columnId === where?.columnId && old?.index === where?.index &&
+      old?.after === where?.after && old?.swapId === where?.swapId ? old : where)
   }, [])
   const dismiss = useCallback(() => setDrawer(null), [])
   const imp = useImport({ locate, mark, notify, store: storeAsset, enabled: !modal })
   const busy = !!imp.progress || demoBusy
-  useKeys(dragging, dismiss)
+  useKeys(dragging, dismiss, zoom, setZoom, stageRef)
 
   useEffect(() => {
     function outside(e: PointerEvent) {
@@ -221,6 +223,10 @@ function App() {
         {[
           ['粘贴图片到素材池', '⌘ / Ctrl + V'], ['撤销', '⌘ / Ctrl + Z'], ['重做', '⌘ / Ctrl + Shift + Z'],
           ['保存工程副本', '⌘ / Ctrl + S'], ['打开工程', '⌘ / Ctrl + O'],
+          ['放大 / 缩小画布', '⌘ / Ctrl 与 + 或 −'], ['适应窗口', '⌘ / Ctrl + 0'],
+          ['平移画布', '空格 + 拖动，或按住中键拖动'],
+          ['校对成图', '单击切换缩放，100% 时拖动'],
+          ['互换图块或拆分组', '按住 Option / Alt 再拖动'],
           ['移动选中图块', 'Alt + 方向键'], ['移除选中图块', 'Delete / Backspace'],
           ['进入构图', '双击图片'], ['移动 / 缩放构图', '拖动 / 滚轮'], ['结束构图', 'Esc / Enter'],
           ['恢复原图比例', '双击底边手柄'], ['相邻两栏等宽', '双击分隔线'],

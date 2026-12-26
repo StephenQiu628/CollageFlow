@@ -26,7 +26,7 @@ export interface Candidate {
  * source of truth, even if an unused revision is present in the library. */
 export function journalBase(doc: CollageDocument) {
   if (!doc.poolAssetIds.length || doc.columns.some(c => c.tiles.length)) return doc
-  const grid = arrangeGrid(doc, Math.min(doc.columns.length, doc.poolAssetIds.length))
+  const grid = doc.settings.rowCounts ? doc : arrangeGrid(doc, Math.min(doc.columns.length, doc.poolAssetIds.length))
   return appendGrid(grid, doc.poolAssetIds.map(id => newTile(id)))
 }
 
@@ -66,7 +66,7 @@ function layoutLoss(doc: CollageDocument, preserve: boolean, original: CollageDo
   const tall = Math.max(0, report.height / report.width - 1.65) * 3
   const changes = preserve ? 0 : 1.5 + Math.abs(n - original.columns.length) * 0.8 +
     (original.annotations?.length ? 6 : 0)
-  const holes = preserve && !doc.settings.grid ? 0 : (Math.ceil(cells / n) * n - cells) * 0.75
+  const holes = preserve && (!doc.settings.grid || doc.settings.rowCounts) ? 0 : (Math.ceil(cells / n) * n - cells) * 0.75
   return 100 - report.score + (report.error ? 10_000 : 0) + (excess ? 500 + excess : 0) +
     report.conflicts * 5 + changes + holes + cramped + tall
 }

@@ -1,6 +1,7 @@
 import type { AssetsMap, CollageDocument, PhotoAsset, PhotoTile } from '../types/collage.ts'
 import { swapped } from './cropMath.ts'
 import { gridLayout } from './grid.ts'
+import { mosaicLayout } from './mosaic.ts'
 import { labelBand } from './labels.ts'
 
 interface Rect {
@@ -115,6 +116,7 @@ export function computeLayout(
   doc: CollageDocument, assetsMap: AssetsMap, targetWidth = doc.settings.canvasWidth,
 ): Layout {
   const band = labelBand(doc.settings, targetWidth)
+  if (doc.settings.rowCounts) return mosaicLayout(doc, assetsMap, targetWidth, band)
   if (doc.settings.grid) return gridLayout(doc, assetsMap, targetWidth, band)
   const { ratioScale, padding, gap, radius, usableWidth } = layoutMetrics(doc, targetWidth)
   const weights = doc.columns.map(c => c.widthWeight)

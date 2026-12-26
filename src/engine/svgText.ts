@@ -2,6 +2,7 @@ import type { CollageDocument, Inset, PhotoAsset, PhotoTile, Settings, SvgText }
 import { DEFAULT_PRINT, ptToUnits } from './print.ts'
 import { layoutPlot } from './plotSpacing.ts'
 import { addMargin, offsetText } from './svgAdjust.ts'
+import { mainSize, originalLabels, setLabelSize } from './svgTypography.ts'
 
 export const defaultSvgText: SvgText = { enabled: false, sizePt: 8, font: 'original' }
 export const svgMime = 'image/svg+xml'
@@ -24,7 +25,7 @@ export function svgStyle(asset: PhotoAsset, tile: PhotoTile, displayWidth: numbe
   // A linked close-up shares the main image's typography while computing
   // the viewport and axis positions. Only then compensate for magnification.
   const textZoom = inset && !independent && !inset.keepSvgText ? inset.zoom : 1
-  return { fontPx, font: style.font, spacing: style.spacing !== false, adjust, textZoom }
+  return { fontPx, font: style.font, mode: style.mode, spacing: style.spacing !== false, adjust, textZoom }
 }
 type SvgStyle = ReturnType<typeof svgStyle>
 
@@ -110,7 +111,7 @@ function localMatrix(el: SVGGraphicsElement) {
   return result
 }
 
-function unifyText(root: SVGSVGElement, w: number, h: number, style: NonNullable<SvgStyle>) {
+function textScale(root: SVGSVGElement, w: number, h: number) {
   // Cache ancestor transforms within this detached copy, never between placements.
   const matrices = new WeakMap<Element, Matrix>()
   function matrix(el: Element): Matrix {
@@ -130,15 +131,9 @@ function unifyText(root: SVGSVGElement, w: number, h: number, style: NonNullable
     matrices.set(el, transform)
     return transform
   }
-  for (const node of root.querySelectorAll<SVGTextContentElement>('text, tspan, textPath')) {
-    if (node.namespaceURI !== svgNamespace) continue
-    const m = matrix(node)
-    const scale = Math.hypot(m.c, m.d)
-    if (!(scale > 0)) continue
-    // Inline important overrides presentation attributes, classes, shorthands
-    // and nested spans without changing fill, weight, italic, anchors or rotation.
-    node.style.setProperty('font-size', style.fontPx / scale + 'px', 'important')
-    if (style.font !== 'original') node.style.setProperty('font-family', '"' + style.font + '"', 'important')
+  return (el: SVGTextElement) => {
+    const m = matrix(el)
+    return Math.hypot(m.c, m.d)
   }
 }
 
@@ -154,12 +149,22 @@ export function buildSvg(source: string, asset: PhotoAsset, style: SvgStyle, loc
   explicitViewport(root, asset)
   if (style) {
     addMargin(root, asset, style.adjust?.margin ?? 0)
-    const set = () => unifyText(root, asset.naturalWidth, asset.naturalHeight, style)
-    if (style.spacing) layoutPlot(root, set)
-    else set()
-    if (style.textZoom > 1) {
-      unifyText(root, asset.naturalWidth, asset.naturalHeight, { ...style, fontPx: style.fontPx / style.textZoom })
+    const labels = originalLabels(root)
+    const scale = () => textScale(root, asset.naturalWidth, asset.naturalHeight)
+    const initial = scale()
+    const sizes = labels.map(label => label.size * initial(label.el))
+    const base = style.mode === 'relative' ? mainSize(sizes) : 1
+    const set = (zoom = 1) => {
+      const current = scale()
+      labels.forEach((label, index) => {
+        const ratio = style.mode === 'relative' ? sizes[index] / base : 1
+        const size = style.fontPx * ratio / (current(label.el) * zoom)
+        if (size > 0 && Number.isFinite(size)) setLabelSize(label, size, style.mode === 'flat', style.font)
+      })
     }
+    if (style.spacing) layoutPlot(root, set, new Map(labels.map(t => [t.el, t.size])))
+    else set()
+    if (style.textZoom > 1) set(style.textZoom)
   }
   const targets = offsetText(root, asset, style?.adjust?.offsets ?? {}, locate)
   return { file: asBlob(root), targets }

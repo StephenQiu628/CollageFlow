@@ -5,6 +5,8 @@ import { Check, ImagePlus, Plus, ScanLine } from 'lucide-react'
 import { equalizePair, resizePair } from '../engine/balanceColumns.ts'
 import { changeTile, findTile, type Slot } from '../engine/document.ts'
 import { members, modifyPair } from '../engine/panels.ts'
+import { rowOrder } from '../engine/rows.ts'
+import { groupRight } from '../engine/mosaic.ts'
 import { labelMap } from '../engine/labels.ts'
 import type { ColumnRect, Layout } from '../engine/layout.ts'
 import { useGesture } from '../hooks/useGestures.ts'
@@ -66,8 +68,18 @@ function PairHandle({ tile, layout, column }: { tile: PhotoTile; layout: Layout;
   </button>
 }
 
+function RowInsertion({ layout, slot, tiles }: { layout: Layout; slot: Slot; tiles: PhotoTile[] }) {
+  const t = tiles[slot.index - (slot.after ? 1 : 0)]
+  if (!t) return null
+  const rect = layout.tiles[t.id]
+  const left = slot.after ? groupRight(layout, t) : rect.x - (rect.x > layout.padding ? layout.gap / 2 : 0)
+  return <div className="drop-line row-drop" style={{ left: left - layout.padding,
+    top: rect.cellY! - layout.padding, height: rect.cellHeight }} data-insertion={slot.index}/>
+}
+
 function CanvasColumn({ column, rect, height, layout, slot, upload, labels }: ColumnProps) {
-  const { selected, cropping, assets } = useEditor()
+  const { selected, cropping, assets, doc } = useEditor()
+  const rows = doc.settings.rowCounts
   const { setNodeRef } = useDroppable({ id: column.id, data: { type: 'column', columnId: column.id } })
   const active = slot?.columnId === column.id
   const { tiles } = column
@@ -85,14 +97,19 @@ function CanvasColumn({ column, rect, height, layout, slot, upload, labels }: Co
     {!cropping && tiles.map(t => t.split?.direction === 'horizontal'
       ? <PairHandle key={t.id} tile={t} layout={layout} column={rect}/> : null)}
     {!tiles.length && <button type="button" className={'empty-column ' + (height < 105 || rect.width < 100 ? 'mini' : '')}
-      aria-label={'导入到第 ' + (rect.index + 1) + ' 栏'} onClick={() => upload({ columnId: column.id, index: 0 })}>
-      <span className="empty-number">第 {rect.index + 1} 栏</span>
+      aria-label={rows ? '导入到等高行' : '导入到第 ' + (rect.index + 1) + ' 栏'} onClick={() => upload({ columnId: column.id, index: 0 })}>
+      <span className="empty-number">{rows ? '按行等高' : '第 ' + (rect.index + 1) + ' 栏'}</span>
       <span className="empty-target">
         {active ? <ImagePlus/> : <Plus/>}
       </span>
       <span className="empty-label">{active ? '松开放入' : '拖入图片'}</span>
     </button>}
-    {active && tiles.length > 0 && <div className="drop-line" style={{ top: line }} data-insertion={slot.index}/>}
+    {active && slot.swapId && before && <div className="swap-target" style={{
+      left: before.x - rect.x, top: (before.cellY ?? before.y) - rect.y, height: before.cellHeight,
+      width: groupRight(layout, tiles[slot.index]) - before.x,
+    }}><span>互换</span></div>}
+    {active && !slot.swapId && tiles.length > 0 && (rows ? <RowInsertion layout={layout} slot={slot} tiles={tiles}/> :
+      <div className="drop-line" style={{ top: line }} data-insertion={slot.index}/>)}
   </div>
 }
 
@@ -157,6 +174,7 @@ export function CanvasWorkspace({ stageRef, canvasRef, layout, slot, height, anc
   const bottom = height - 2 * layout.padding
   const empty = !doc.columns.some(c => c.tiles.length)
   const labels = labelMap(doc)
+  const columns = doc.settings.rowCounts ? [{ ...doc.columns[0], tiles: rowOrder(doc) }] : doc.columns
   useLayoutEffect(() => {
     const stage = stageRef.current!
     if (lastZoom.current !== zoomKey) {
@@ -180,7 +198,7 @@ export function CanvasWorkspace({ stageRef, canvasRef, layout, slot, height, anc
         <div ref={canvasRef} className={'paper relative m-auto shrink-0 ' + (empty ? 'empty-paper' : '')}
           style={{ width: layout.totalWidth, height, marginTop: anchorY, backgroundColor: doc.settings.backgroundColor }}
           data-paper="">
-          {doc.columns.map((column, index) => <CanvasColumn column={column} key={column.id}
+          {columns.map((column, index) => <CanvasColumn column={column} key={column.id}
             rect={layout.columns[index]} height={bottom} layout={layout} slot={slot} upload={upload} labels={labels}/>)}
           {!doc.settings.grid && doc.columns.slice(1).map((col, index) =>
             <ColumnHandle key={col.id} index={index} layout={layout} height={bottom}/>)}

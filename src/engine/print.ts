@@ -1,6 +1,15 @@
+import type { Settings } from '../types/collage.ts'
+
 export const DEFAULT_PRINT = { widthMm: 180, ppi: 300 }
 export const MAX_PPI = 65535 // JFIF stores each axis as an unsigned 16-bit value.
 const MM_PER_INCH = 25.4
+
+/** In pixel mode preserve the saved physical width to the nearest whole ppi. */
+export function tiffPpi(width: number, { print, exportMode }: Pick<Settings, 'print' | 'exportMode'>) {
+  if (!print) return DEFAULT_PRINT.ppi
+  if (exportMode !== 'pixels') return print.ppi
+  return Math.min(MAX_PPI, Math.max(1, Math.round(width * MM_PER_INCH / print.widthMm)))
+}
 
 function checkPpi(ppi: number) {
   if (!Number.isInteger(ppi) || ppi < 1 || ppi > MAX_PPI) {

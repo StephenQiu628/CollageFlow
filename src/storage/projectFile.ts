@@ -76,12 +76,12 @@ const fields: Record<string, string[]> = {
   split: ['direction', 'share', 'second'],
   insets: ['id', 'assetId', 'x', 'y', 'size', 'zoom', 'focusX', 'focusY', 'stroke', 'weight', 'guide', 'keepSvgText'],
   settings: ['canvasWidth', 'gap', 'padding', 'borderRadius', 'backgroundColor', 'exportWidth',
-    'exportFormat', 'exportQuality', 'grid', 'print', 'exportMode', 'labels', 'svgText', 'journal'],
+    'exportFormat', 'exportQuality', 'grid', 'rowCounts', 'print', 'exportMode', 'labels', 'svgText', 'journal'],
   journal: ['id', 'kind', 'widthMm', 'maxHeightMm', 'captionLines', 'ppi', 'textPt', 'labelPt'],
   print: ['widthMm', 'ppi'],
   labels: ['enabled', 'series', 'wrapper', 'order', 'start', 'sizePt', 'font', 'bold', 'italic', 'corner',
     'outside', 'inset', 'color', 'backing'],
-  svgText: ['enabled', 'sizePt', 'font', 'spacing'],
+  svgText: ['enabled', 'sizePt', 'font', 'spacing', 'mode'],
   svgAdjust: ['margin', 'offsets'],
 }
 

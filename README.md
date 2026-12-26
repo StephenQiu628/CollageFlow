@@ -10,13 +10,20 @@
 
 **试一试**　下载[离线网页版](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/index.html)，用 Chrome 打开文件。在空工程里点「SVG 论文示例」，把「SVG 文字」里的字号从 8 pt 调到 10 pt，再点「校对」，放大看看曲线图的坐标轴和图例。示例包含三幅 PNG 场图和三幅 SVG 曲线图，均由数学函数生成。
 
+## 1.1 新增功能
+
+- **每行放不同数量的图。** 在「排版 → 按行等高」填 `1+3`，第一张通栏，下一行排三张。也可填 `2+3+4`。每行 1–6 组，拆分算一组，多出的图按最后一个数字继续排。恰好有五张未拆分主图时，「左 1 右 4」把右侧四张组成两列。各组保留原图比例，内部横缝可能错开。
+- **保留化学式中的上下标。** 在「SVG 文字 → 层级」选择「统一正文，保留上下标」（默认）、「等比保留字号层级」或「全部强制同字号」。等比模式用最常见字号作基准，建议放大检查小字和复杂公式。旧工程如需恢复之前的字级效果，可选强制模式。
+- **在显微原图上测距离。** 点「标注 → 显微标尺」，沿已知长度的仪器标尺拉线，放大后可拖端点或用方向键微调。填写这段线的真实长度、单位和希望显示的长度。没有可靠标定时请勿凭图估算。
+- **小屏校对。** 导出对话框保留底部操作，校对放大后可以拖动画面。状态栏显示版宽、图高和位图输出尺寸。
+
 ## 选择版本
 
 | 下载 | 使用方法 |
 | --- | --- |
 | [离线网页版 · HTML](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/index.html) | 保存单个 HTML 文件后用 Chrome 打开，无需安装 CollageFlow。 |
-| [macOS 通用版 · DMG](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.0.0-macOS-universal.dmg) | 适用于 macOS 14 及以上的 Apple 芯片和 Intel Mac。打开 DMG，将 CollageFlow 拖到「应用程序」，再从该处启动。本地临时签名，未经 Apple 公证。 |
-| [Windows x64 便携版 · EXE](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.0.0-Windows-x64.exe) | 双击运行，需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。EXE 未签名，系统可能提示发布者未知。此版本已检查文件结构与依赖，尚未在 Windows 上实测。 |
+| [macOS 通用版 · DMG](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.1.0-macOS-universal.dmg) | 适用于 macOS 14 及以上的 Apple 芯片和 Intel Mac。打开 DMG，将 CollageFlow 拖到「应用程序」，再从该处启动。本地临时签名，未经 Apple 公证。 |
+| [Windows x64 便携版 · EXE](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.1.0-Windows-x64.exe) | 双击运行，需要 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。EXE 未签名，系统可能提示发布者未知。此版本已检查文件结构与依赖，尚未在 Windows 上实测。 |
 
 **迁移已有组图**　网页版和桌面版各自保存当前进度。先在原版本中点「保存副本」得到包含原图的 `.collageflow` 文件，再在新版本中点「打开工程」选择该文件。桌面版保存工程或导出图片会弹出系统存储窗口，取消即可返回编辑器。
 
@@ -26,7 +33,7 @@
 2. **排版。** 如果已有顺序，逐张拖入任意栏，蓝线标出插入位置。也可直接点右侧「一键论文排版」，按素材顺序生成白底直角网格和图外编号。画布有图时只整理已放入的图片，未使用的素材继续留在左侧。
 3. **选择期刊。** 点「期刊排版」，选出版社、期刊、最终版宽和图像类型。小屏可从「排版 → 论文排版 → 期刊排版与评分」进入。看「当前排版」和「适配方案」，点击缩略图放大，确认后再应用。希望维持已有布局时，选择「保留现有栏宽和分组」。
 4. **核对文字。** 在「SVG 文字」设置最终字号和字体。看「子图编号」的顺序、字号与位置。用「标注」添加箭头、虚线圈、文字或显微标尺。调整版宽后再次检查轴标题、图例、上下标和小图。
-5. **交付。** 「保存副本」得到可重新编辑的 `.collageflow` 工程。「导出高清大图 → 校对成图」可点击局部查看实际输出像素。确认后下载 PNG、TIFF、JPG 或 WebP。两种文件用途不同，建议保留工程和最后一份成图。
+5. **交付。** 「保存副本」得到可重新编辑的 `.collageflow` 工程。「导出高清大图 → 校对成图」可点击局部查看实际输出像素。确认后下载 SVG、PNG、TIFF、JPG 或 WebP。两种文件用途不同，建议保留工程和最后一份成图。
 
 ## 构图、拆分和实物照片
 
@@ -79,13 +86,15 @@
 
 - 选择正确的图像类型。软件不能单靠后缀区分照片、黑白线稿和彩色图。混合图中的位图组件按照片估算，栅格化线稿请另核要求。参见 [Wiley 通用指南](https://authors.wiley.com/asset/photos/electronic_artwork_guidelines.pdf#page=4)、[Elsevier 版宽](https://www.elsevier.com/about/policies-and-standards/author/artwork-and-media-instructions/artwork-sizing)和[图像分类](https://www.elsevier.com/about/policies-and-standards/author/artwork-and-media-instructions/artwork-types)。
 - 重点看分数旁的低清提醒。点「查看明细」再点图名，可在放大预览中框出具体主图或小图。有效 ppi 按原始像素、取景缩放和最终物理尺寸计算。提示的原件像素数假设长宽比和取景不变。可降低倍率、缩小实际占幅或换高分辨率原件。只提高导出 ppi 无法补回细节。
-- 下载均为扁平 RGB 位图。需要可编辑矢量、分层文件、灰度或 CMYK 的期刊请保留原始图件，在相应软件中另行准备。Nature 主刊预设供版面校对，Polymer Journal 的版宽和字号请自行对照编辑要求填写。多图合并及小图限制见所选期刊的人工核对项。
+- 需要可编辑图形可选 SVG，需要单通道灰度可选 TIFF。请保留原件。PDF、CMYK 或特定分层格式仍须另外准备。Nature 主刊预设供版面校对，Polymer Journal 的版宽和字号请自行对照编辑要求填写。多图合并及小图限制见所选期刊的人工核对项。
 
 ## 导出与本机保存
 
 「按版面」将版宽乘 ppi 再除以 25.4，像素宽度向上取整。180 mm 在 300 和 600 ppi 下分别为 2126 和 4252 px。PNG 写入 [pHYs](https://www.w3.org/TR/png-3/#11pHYs)，JPG 写入 [JFIF](https://www.itu.int/rec/T-REC-T.871/en)，TIFF 写入分辨率标签。WebP 只按目标分辨率计算像素。「按像素」默认 2400 px PNG，也可选 1200、3600 或自定义。
 
-PNG 和 TIFF 无损编码，TIFF 为 8 位每通道 RGB。TIFF 校对使用同一画布的无损预览。JPG 和 WebP 可调质量。成图使用原件绘制，预览缩放、蓝色控制点和编辑辅助线不会进入成图。单边上限 32767 px，[WebP 上限](https://developers.google.com/speed/webp/faq)为 16383 px。另有约 1 亿像素的总量保护，内存不足时请减小输出宽度。
+**SVG 导出。** 在「导出高清大图」选择 SVG，按毫米设置版宽。导出的独立文件保留常见静态 SVG 曲线和文字、编号、标注、标尺和放大框。它会嵌入原始位图，包含裁切区域外的数据，可能还有拍摄元数据。公开分享前请核查。字体未嵌入，复杂样式、外部资源、滤镜和动态元素支持有限。请在目标软件中校对。SVG 选项仅用于本次导出，期刊评分基于位图导出设置。
+
+PNG 和 TIFF 无损编码。TIFF 可选每通道 8 位 RGB 或 8 位单通道灰度，支持 Deflate 和无压缩。灰度会作用于所有子图和标注，请检查不同颜色的曲线仍可区分。TIFF 校对使用同一画布的无损预览。JPG 和 WebP 可调质量。成图使用原件绘制，预览缩放、蓝色控制点和编辑辅助线不会进入成图。单边上限 32767 px，[WebP 上限](https://developers.google.com/speed/webp/faq)为 16383 px。另有约 1 亿像素的总量保护，内存不足时请减小输出宽度。
 
 浏览器的 IndexedDB 自动保存一个当前工程，包括原图、缩略图和工程数据。请等待左下角显示「已保存到本机」。更换浏览器配置、清理网站数据或进入隐私模式可能使自动保存不可用。不要同时在两个窗口编辑。**复制 HTML 不会带走工程**。打开其他工程前建议先保存当前副本。
 
@@ -95,6 +104,9 @@ PNG 和 TIFF 无损编码，TIFF 为 8 位每通道 RGB。TIFF 校对使用同�
 | --- | --- |
 | 保存副本、打开工程、粘贴图片 | ⌘ / Ctrl + S、O、V |
 | 撤销、重做 | ⌘ / Ctrl + Z、⌘ / Ctrl + Shift + Z |
+| 放大、缩小、适应窗口 | ⌘ / Ctrl 配合 +、−、0 |
+| 平移画布 | 按住空格拖动，或用鼠标中键拖动 |
+| 互换两个图块或拆分组 | 按住 Option / Alt 拖到目标图上 |
 | 移动选中图块 | Alt / Option + 方向键 |
 | 微调标注、加速移动 | 方向键、Shift + 方向键 |
 | 复制标注 | ⌘ / Ctrl + D |

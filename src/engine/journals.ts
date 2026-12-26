@@ -99,7 +99,7 @@ export const journals: Journal[] = [
     id: 'pj', name: 'Polymer Journal', publisher: 'Nature', widths: [], text: 8, label: 9,
     kinds: { photo: 300, mixed: 600, line: 1000 },
     note: '数值由软件提供，可按编辑要求填写。未确认该刊固定版宽与字号，沿用当前版宽。',
-    manual: '该刊指南列出灰度或 CMYK 的 TIFF / JPEG。此工具生成 RGB 图，仅供排版校对，交稿前请核对色彩模式。',
+    manual: '该刊指南列出灰度或 CMYK 的 TIFF / JPEG。可选单通道灰度 TIFF。彩色输出为 RGB 图，仅供排版校对，交稿前请核对色彩模式。',
     sources: [['作者指南', 'https://www.nature.com/documents/Instructions_for_Authors.pdf#page=15'],
       ['期刊主页', 'https://www.nature.com/pj/authors-and-referees/authors']],
   },

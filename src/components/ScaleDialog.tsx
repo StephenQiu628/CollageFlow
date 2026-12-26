@@ -8,6 +8,7 @@ import { panels } from '../engine/panels.ts'
 import { useEditor } from '../state/editor.ts'
 import type { Calibration } from '../types/collage.ts'
 import { Dialog } from './Dialog.tsx'
+import { ScaleMeasure } from './ScaleMeasure.tsx'
 import './scaleDialog.css'
 
 interface ScaleDialogProps {
@@ -74,10 +75,11 @@ export function ScaleDialog({ item, close, apply }: ScaleDialogProps) {
       e.preventDefault()
       if (ready && choice) apply(choice.tile.id, calibration)
     }}>
-      {choice ? <>
-        <div className="scale-source">
-          <img src={choice.asset.thumbUrl} alt="" draggable={false}/>
-          <div>
+      {choice ? <div className="scale-workspace">
+        <ScaleMeasure key={choice.tile.id} asset={choice.asset} value={draft.pixels}
+          change={pixels => setDraft(old => ({ ...old, pixels }))}/>
+        <div className="scale-form">
+          <div className="scale-source">
             <label>标尺子图
               <select aria-label="标尺子图" value={choice.tile.id} disabled={!!existing}
                 title={choice.name} onChange={existing ? undefined : e => {
@@ -89,33 +91,33 @@ export function ScaleDialog({ item, close, apply }: ScaleDialogProps) {
             </label>
             <span>原图 {choice.asset.naturalWidth} × {choice.asset.naturalHeight} px</span>
           </div>
+          <p>拉线或手动填写像素数，在「标定长度」输入这段距离的已知实际长度。再设置希望显示的标尺长度。</p>
+          <div className="scale-values">
+            {fields.map(([key, name]) => <div key={key}>
+              <label>{name}
+                <input aria-label={name} type="number" inputMode="decimal" required step="any"
+                  min={key === 'pixels' ? 1 : 1e-8} max={key === 'pixels' ? diagonal : 1e8}
+                  aria-invalid={invalid?.[0] === key} value={draft[key]}
+                  onChange={e => setDraft({ ...draft, [key]: e.currentTarget.value })}/>
+              </label>
+              {key === 'distance' ? <select aria-label="标定单位" value={draft.unit}
+                onChange={e => setDraft({ ...draft, unit: e.currentTarget.value as Calibration['unit'] })}>
+                {units.map(unit => <option key={unit}>{unit}</option>)}
+              </select> : <span>{key === 'pixels' ? 'px' : draft.unit}</span>}
+            </div>)}
+          </div>
+          <div className="scale-readout" aria-live="polite">
+            {result ? <>
+              <div>水平标尺约合原图 <strong>{display(result.pixels)} px</strong>，占当前子图宽度的 <strong>{result.percent}%</strong>。</div>
+              {!warning && <div className="scale-track" aria-hidden="true">
+                <div style={{ width: result.fraction * 100 + '%' }}/>
+              </div>}
+            </> : !warning && '填写以上三项后，可预览水平标尺的长度。'}
+            {warning && <div className="scale-warning" role="alert">{warning}</div>}
+          </div>
+          <p className="scale-note">假定原图为方形像素。导出 DPI 不能用于标定，标尺仅适用于主图，不用于局部放大图。</p>
         </div>
-        <p>请根据显微仪器的标定数据或原图的已知比例，填写同一段距离的像素数和实际长度。</p>
-        <div className="scale-values">
-          {fields.map(([key, name]) => <div key={key}>
-            <label>{name}
-              <input aria-label={name} type="number" inputMode="decimal" required step="any"
-                min={key === 'pixels' ? 1 : 1e-8} max={key === 'pixels' ? diagonal : 1e8}
-                aria-invalid={invalid?.[0] === key} value={draft[key]}
-                onChange={e => setDraft({ ...draft, [key]: e.currentTarget.value })}/>
-            </label>
-            {key === 'distance' ? <select aria-label="标定单位" value={draft.unit}
-              onChange={e => setDraft({ ...draft, unit: e.currentTarget.value as Calibration['unit'] })}>
-              {units.map(unit => <option key={unit}>{unit}</option>)}
-            </select> : <span>{key === 'pixels' ? 'px' : draft.unit}</span>}
-          </div>)}
-        </div>
-        <div className="scale-readout" aria-live="polite">
-          {result ? <>
-            <div>水平标尺约合原图 <strong>{display(result.pixels)} px</strong>，占当前子图宽度的 <strong>{result.percent}%</strong>。</div>
-            {!warning && <div className="scale-track" aria-hidden="true">
-              <div style={{ width: result.fraction * 100 + '%' }}/>
-            </div>}
-          </> : !warning && '填写以上三项后，可预览水平标尺的长度。'}
-          {warning && <div className="scale-warning" role="alert">{warning}</div>}
-        </div>
-        <p className="scale-note">假定原图为方形像素。导出 DPI 不能用于标定，标尺仅适用于主图，不用于局部放大图。</p>
-      </> : <p role="status">{existing ? '这条标尺的原始子图不可用。'
+      </div> : <p role="status">{existing ? '这条标尺的原始子图不可用。'
         : '请先在画布中添加一张位图作为主图。SVG 和局部放大图无法标定。'}</p>}
       <div className="dialog-foot flex justify-end gap-2.5">
         <button type="button" className="btn" onClick={close}>取消</button>

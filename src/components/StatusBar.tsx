@@ -3,7 +3,8 @@ import type { Layout } from '../engine/layout.ts'
 import { useEditor } from '../state/editor.ts'
 import { useJournalScore } from '../hooks/useJournal.ts'
 import { useSvgReview } from '../hooks/useSvgReview.ts'
-import { journalById } from '../engine/journals.ts'
+import { figureHeight, journalById } from '../engine/journals.ts'
+import { DEFAULT_PRINT, toPixels } from '../engine/print.ts'
 
 import type { SaveStatus } from '../storage/projectStore.ts'
 export function StatusBar({ layout, status, progress, help, onJournal, paused }: {
@@ -12,6 +13,19 @@ export function StatusBar({ layout, status, progress, help, onJournal, paused }:
   const { doc, assets, initial } = useEditor()
   const count = Object.keys(layout.tiles).length
   const target = doc.settings.journal
+  const { print, exportMode, exportWidth, rowCounts } = doc.settings
+  const { widthMm, ppi } = print ?? DEFAULT_PRINT
+  const printing = exportMode ? exportMode === 'print' : !!print
+  const pixelWidth = printing ? toPixels(widthMm, ppi) : exportWidth
+  const ratio = layout.totalHeight / layout.totalWidth
+  const height = ratio * widthMm
+  const pixelHeight = Math.max(1, Math.round(ratio * pixelWidth + 1e-8))
+  const heightLimit = target?.maxHeightMm ? figureHeight(target) : null
+  const overHeight = heightLimit !== null && height > heightLimit + 1e-6
+  const dimensions = widthMm + ' × ' + height.toFixed(1) + ' mm'
+  const pixels = pixelWidth + ' × ' + pixelHeight + ' px'
+  const resolution = (printing ? ppi : '约 ' + Math.round(pixelWidth * 25.4 / widthMm)) + ' ppi'
+  const summary = (printing ? '版面 ' : '按此尺寸插入 ') + dimensions + ' · ' + pixels + ' · ' + resolution
   const active = target && count && !paused && !initial ? doc.settings : undefined
   const review = useSvgReview(doc, assets, active)
   const report = useJournalScore(doc, assets, active, review)
@@ -27,9 +41,13 @@ export function StatusBar({ layout, status, progress, help, onJournal, paused }:
         : warning ? <CircleAlert/> : <HardDrive/>}
       {progress || label}
     </span>
-    <span className="canvas-stats inline-flex items-center gap-1.5">
-      <Scan/>{count ? Math.round(layout.totalWidth) + ' × ' + Math.round(layout.totalHeight) + ' px' : '画布宽 1200 px'}
-      <span className="stat-detail"> · {doc.columns.length} 栏 · {count} 张图片</span>
+    <span className="canvas-stats inline-flex items-center gap-1.5" title={count ? summary : undefined}>
+      <Scan/>{count ? <>
+        {printing ? dimensions : pixels}
+        {overHeight && <strong className="height-warning" title={'期刊图高上限 ' + heightLimit.toFixed(2) + ' mm'}>超出图高</strong>}
+        <span className="stat-resolution"> · {printing ? pixels : '按 ' + dimensions} · {resolution}</span>
+      </> : '版宽 ' + widthMm + ' mm'}
+      <span className="stat-detail"> · {rowCounts ? '按行等高' : doc.columns.length + ' 栏'} · {count} 张图片</span>
     </span>
     {example && <span className="demo-warning">数学示例 · 非实验数据</span>}
     {target && !!count && <button className="status-score" onClick={onJournal} disabled={paused || !!initial}

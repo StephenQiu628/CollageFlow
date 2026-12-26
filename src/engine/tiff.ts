@@ -7,7 +7,7 @@ const tooLarge = () => new RangeError('画布超出 TIFF 文件容量，请降�
 
 /** A single little-endian image file directory. With one strip its offset
  * and byte count fit directly in the two LONG tags, without offset tables. */
-function assemble(width: number, height: number, ppi: number, rows: number, strips: Blob[], compressed: boolean) {
+function assemble(width: number, height: number, ppi: number, rows: number, strips: Blob[], compressed: boolean, gray: boolean) {
   const count = strips.length
   const entries = 14
   const bitsAt = 8 + 2 + entries * 12 + 4 // zero next-directory pointer
@@ -33,12 +33,12 @@ function assemble(width: number, height: number, ppi: number, rows: number, stri
   }
   tag(256, LONG, 1, width)
   tag(257, LONG, 1, height)
-  tag(258, SHORT, 3, bitsAt)
+  tag(258, SHORT, gray ? 1 : 3, gray ? 8 : bitsAt)
   tag(259, SHORT, 1, compressed ? 8 : 1)
-  tag(262, SHORT, 1, 2) // RGB
+  tag(262, SHORT, 1, gray ? 1 : 2) // BlackIsZero or RGB
   tag(273, LONG, count, count > 1 ? offsetsAt : firstStrip)
   tag(274, SHORT, 1, 1) // top-left
-  tag(277, SHORT, 1, 3)
+  tag(277, SHORT, 1, gray ? 1 : 3)
   tag(278, LONG, 1, rows)
   tag(279, LONG, count, count > 1 ? lengthsAt : strips[0].size)
   tag(282, RATIONAL, 1, xResAt)
@@ -71,10 +71,23 @@ function assemble(width: number, height: number, ppi: number, rows: number, stri
 /** getImageData returns an independent copy. Compact that copy in place.
  * The editor already composites its background. A standalone transparent
  * context is flattened onto white so hidden RGB never turns into black ink. */
-function rgbStrip(ctx: CanvasRenderingContext2D, width: number, y: number, rows: number) {
-  const { data } = ctx.getImageData(0, y, width, rows)
+function pixelStrip(ctx: CanvasRenderingContext2D, width: number, y: number, rows: number, gray: boolean) {
+  const image = ctx.getImageData(0, y, width, rows)
+  const { data } = image
   if (data.length !== width * rows * 4 || data.BYTES_PER_ELEMENT !== 1) {
     throw new Error('无法读取画布的 8 位颜色通道')
+  }
+  if (gray) {
+    // Apply the same luma transform to the proof and encoded samples.
+    const samples = new Uint8Array(width * rows)
+    for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+      const luma = (299 * data[i] + 587 * data[i + 1] + 114 * data[i + 2]) / 1000
+      samples[j] = Math.round(255 - (255 - luma) * data[i + 3] / 255)
+      data[i] = data[i+1] = data[i+2] = samples[j]
+      data[i+3] = 255
+    }
+    ctx.putImageData(image, 0, y)
+    return new Blob([samples])
   }
   let dst = 0
   for (let src = 0; src < data.length; src += 4) {
@@ -90,10 +103,13 @@ function rgbStrip(ctx: CanvasRenderingContext2D, width: number, y: number, rows:
   return new Blob([data.subarray(0, dst)])
 }
 
-/** Encode one RGB page without asking the browser's Canvas encoder for TIFF.
+export type TiffOptions = { gray?: boolean; uncompressed?: boolean }
+
+/** Encode one page without asking the browser's Canvas encoder for TIFF.
  * Each Deflate strip is a complete zlib stream, never raw RFC 1951 bytes. */
 export async function encodeTiff(
   ctx: CanvasRenderingContext2D, ppi: number, signal: AbortSignal,
+  { gray = false, uncompressed = false }: TiffOptions = {},
 ): Promise<Blob> {
   signal.throwIfAborted()
   const { width, height } = ctx.canvas
@@ -101,13 +117,13 @@ export async function encodeTiff(
   if (width * height * 3 > UINT32_MAX || width * 4 > STRIP_BYTES) throw tooLarge()
   if (!Number.isInteger(ppi) || ppi < 1 || ppi > 65535) throw new RangeError('TIFF 分辨率须为 1 至 65535 的整数')
   const rows = Math.min(height, Math.floor(STRIP_BYTES / (width * 4)))
-  const compressed = typeof CompressionStream === 'function'
+  const compressed = !uncompressed && typeof CompressionStream === 'function'
   const strips: Blob[] = []
   let lastYield = performance.now()
   for (let y = 0; y < height; y += rows) {
     signal.throwIfAborted()
     if (ctx.isContextLost?.()) throw new Error('画布不可用，请降低导出尺寸')
-    const raw = rgbStrip(ctx, width, y, Math.min(rows, height - y))
+    const raw = pixelStrip(ctx, width, y, Math.min(rows, height - y), gray)
     signal.throwIfAborted()
     if (compressed) {
       const stream = raw.stream().pipeThrough(new CompressionStream('deflate'), { signal })
@@ -122,5 +138,5 @@ export async function encodeTiff(
   }
   signal.throwIfAborted()
   if (ctx.isContextLost?.()) throw new Error('画布不可用，请降低导出尺寸')
-  return assemble(width, height, ppi, rows, strips, compressed)
+  return assemble(width, height, ppi, rows, strips, compressed, gray)
 }

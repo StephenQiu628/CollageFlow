@@ -110,6 +110,8 @@ export interface SvgText {
   sizePt: number
   font: 'original' | Typeface
   spacing?: boolean
+  /** Default: one size for each label, retaining relative sizes within it. */
+  mode?: 'uniform' | 'relative' | 'flat'
 }
 
 export interface Column {
@@ -147,6 +149,8 @@ export interface CollageDocument {
     exportFormat: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/tiff'
     exportQuality: number
     grid?: boolean
+    /** Per-row capacities (1–6 plot groups). The last capacity repeats. */
+    rowCounts?: number[]
     print?: { widthMm: number; ppi: number }
     exportMode?: 'pixels' | 'print'
     labels?: PanelLabels

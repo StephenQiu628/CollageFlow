@@ -4,7 +4,8 @@ import { formats, type ExportPlan } from './exportPlan.ts'
 import { drawInsetBorder, drawInsetGuide } from './insets.ts'
 import { paintLabel } from './labels.ts'
 import { svgMime, svgPlacement, svgStyle } from './svgText.ts'
-import { encodeTiff } from './tiff.ts'
+import { encodeTiff, type TiffOptions } from './tiff.ts'
+import { tiffPpi } from './print.ts'
 import { paintAnnotation } from './annotationInk.ts'
 import { desktopInvoke, nativeSave } from '../storage/nativeSave.ts'
 
@@ -77,7 +78,7 @@ async function drawTile(ctx: CanvasRenderingContext2D, item: ExportPlan['draws']
 /** Keep one original and at most one independent inset decoded. Editor handles never enter the file. */
 export async function renderCanvas(
   plan: ExportPlan, settings: Settings, signal: AbortSignal, progress: (count: number) => void,
-  tiffProof?: (png: Blob) => void,
+  tiffProof?: (png: Blob) => void, tiffOptions?: TiffOptions,
 ): Promise<Blob> {
   const canvas = document.createElement('canvas')
   try {
@@ -117,11 +118,9 @@ export async function renderCanvas(
     signal.throwIfAborted()
     const mime = settings.exportFormat
     if (mime === 'image/tiff') {
+      const file = await encodeTiff(ctx, tiffPpi(plan.width, settings), signal, tiffOptions)
       if (tiffProof) tiffProof(await toBlob(canvas, 'image/png'))
-      const print = settings.print
-      const ppi = !print ? 300 : settings.exportMode === 'pixels'
-        ? Math.min(65535, Math.max(1, Math.round(plan.width * 25.4 / print.widthMm))) : print.ppi
-      return await encodeTiff(ctx, ppi, signal)
+      return file
     }
     const result = await toBlob(canvas, mime, mime === 'image/png' ? undefined : settings.exportQuality)
     signal.throwIfAborted()

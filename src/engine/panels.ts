@@ -1,10 +1,20 @@
 import { newTile, type CollageDocument, type PhotoTile } from '../types/collage.ts'
 import { clamp } from './cropMath.ts'
+import { mosaicRows, rowOrder, withRowOrder } from './rows.ts'
 
 export type SplitDirection = NonNullable<PhotoTile['split']>['direction']
 export const members = (tile: PhotoTile) => tile.split ? [tile, tile.split.second] : [tile]
 
 export function panels(doc: CollageDocument, order: 'row' | 'column' = 'column') {
+  if (doc.settings.rowCounts) {
+    const rows = mosaicRows(doc)
+    if (order === 'row') return rows.flatMap(row => [
+      ...row.flatMap(t => t.split?.direction === 'horizontal' ? members(t) : [t]),
+      ...row.flatMap(t => t.split?.direction === 'vertical' ? [t.split.second] : []),
+    ])
+    const count = rows.reduce((n, row) => Math.max(n, row.length), 0)
+    return Array.from({ length: count }, (_, i) => rows.flatMap(row => row[i] ? members(row[i]) : [])).flat()
+  }
   if (order === 'column') return doc.columns.flatMap(c => c.tiles.flatMap(members))
   const result: PhotoTile[] = []
   const count = Math.max(...doc.columns.map(c => c.tiles.length))
@@ -32,6 +42,9 @@ export function ownerOf(doc: CollageDocument, id: string) {
 }
 
 export function replaceCell(doc: CollageDocument, owner: PhotoTile, replacement: PhotoTile[]): CollageDocument {
+  if (doc.settings.rowCounts && replacement.length !== 1) {
+    return withRowOrder(doc, rowOrder(doc).flatMap(t => t === owner ? replacement : [t]))
+  }
   return { ...doc, columns: doc.columns.map(c => c.tiles.includes(owner)
     ? { ...c, tiles: c.tiles.flatMap(t => t === owner ? replacement : [t]) } : c) }
 }

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import { at, button, click, drag, el, finish, open, page, snap, tile } from './driver.mjs'
+
+// Check the actual hit targets before Playwright's auto-scroll can hide a clipped button.
+async function reachable(control) {
+  await control.waitFor()
+  const hit = await control.evaluate(n => {
+    const b = n.getBoundingClientRect()
+    return b.bottom <= innerHeight && b.top >= 0 && b.left >= 0 && b.right <= innerWidth &&
+      n.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+  })
+  assert.ok(hit, control.toString())
+}
+async function edges(action) {
+  await reachable(el('dialog .dialog-head button').last())
+  await reachable(button(action))
+}
+async function pan(area, dx, dy) {
+  const scroll = () => area.evaluate(n => [n.scrollLeft, n.scrollTop])
+  const [left, top] = await scroll()
+  const [x,y] = await at(area, .62, .6)
+  await drag([x,y], [x-dx, y-dy])
+  assert.deepEqual(await scroll(), [left+dx,top+dy])
+}
+const fit = button('适应窗口')
+const zoom = () => el('.zoom-value span').innerText()
+try {
+  await open()
+  for (const width of [320,375,501,781,940,980,1041,1111,1181,1231,1241,1280,1301,1365,1425]) {
+    await page.setViewportSize({width,height:650})
+    assert.ok(await el('.topbar').evaluate(el => el.scrollWidth <= innerWidth), 'toolbar at ' + width)
+    await reachable(button('导出高清大图'))
+    if (width > 500) await reachable(button('直接校对成图'))
+  }
+  await page.setViewportSize({width:1280,height:650})
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await click('SVG 论文示例')
+  await el('[data-label]').nth(5).waitFor({timeout:12000})
+  assert.match(await el('.canvas-stats').textContent(), /180 × 102\.8 mm.*2126 × 1214 px.*300 ppi/)
+  assert.equal(await button('一键齐底').count(), 0)
+  await click('排版')
+  assert.equal(await el('.physical-hint').first().textContent(), '2.4 mm')
+  await snap('compact-workspace')
+
+  await page.getByLabel('预览缩放').selectOption('0.35')
+  await click('缩小')
+  assert.equal(await zoom(), '30%')
+  await page.keyboard.press('Control+=')
+  assert.equal(await zoom(), '35%')
+  await page.keyboard.press('Control+-')
+  assert.equal(await zoom(), '30%')
+  await page.getByLabel('预览缩放').selectOption('0.1')
+  assert.ok(await button('缩小').isDisabled())
+  await page.keyboard.press('Control+0')
+  assert.equal(await fit.getAttribute('aria-pressed'), 'true')
+  await page.getByLabel('预览缩放').selectOption('1.5')
+  await page.getByLabel('预览缩放').blur()
+  const before = await el('[data-tile]').evaluateAll(nodes => nodes.map(n => n.dataset.tile))
+  await page.keyboard.down('Space')
+  await pan(el('.stage'), 120, 80)
+  await page.keyboard.up('Space')
+  assert.deepEqual(await el('[data-tile]').evaluateAll(nodes => nodes.map(n => n.dataset.tile)), before)
+  assert.equal(await el('.stage').getAttribute('data-pan'), null)
+  await click('适应窗口')
+  console.log('PASS · compact top bar, physical dimensions, keyboard zoom and canvas pan')
+
+  await click('导出高清大图')
+  await edges('下载图片')
+  await reachable(button('校对成图'))
+  await snap('compact-export')
+  await click('校对成图')
+  const stage = el('.proof-stage')
+  await stage.locator('img').waitFor()
+  await edges('下载图片')
+  await click('100%')
+  await pan(stage, 170, 90)
+  assert.equal(await button('100%').getAttribute('aria-pressed'), 'true')
+  await stage.click()
+  assert.equal(await button('整图').getAttribute('aria-pressed'), 'true')
+  await click('返回设置')
+  await page.setViewportSize({width:320,height:608})
+  for (const format of ['TIFF','SVG']) {
+    await click(format)
+    await edges('下载图片')
+    await reachable(button('校对成图'))
+    assert.ok(await el('dialog').evaluate(n => n.scrollWidth <= n.clientWidth + 1), format)
+  }
+  await click('取消')
+  await page.setViewportSize({width:1280,height:650})
+  await click('SVG 文字')
+  await tile(1, 1).locator('.tile-surface').click()
+  await click('微调 SVG 文字')
+  await el('.source-stage').waitFor()
+  await edges('应用调整')
+  await click('取消')
+  await click('保存副本')
+  await edges('下载副本')
+  await click('取消')
+  await click('标注')
+  await click('显微标尺')
+  await edges('添加标尺')
+  await click('取消')
+  await page.setViewportSize({width:1365,height:655})
+  await click('期刊排版')
+  await el('.journal-preview[aria-busy=false] img').waitFor()
+  await edges('应用适配方案')
+  await el('dialog').evaluate(d => { d.scrollTop = d.scrollHeight })
+  await edges('应用适配方案')
+  await click('取消')
+  console.log('PASS · fixed dialog actions and proof dragging at 1280×650 and 1365×655')
+} finally {
+  await finish()
+}

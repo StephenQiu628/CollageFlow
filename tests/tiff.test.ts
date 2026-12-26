@@ -63,6 +63,28 @@ async function parse(blob: Blob) {
   return { get, strips }
 }
 
+test('grayscale TIFF stores one byte per pixel and shares exact samples with the proof', async () => {
+  for (const uncompressed of [false, true]) {
+    const ctx = canvas(7, 4)
+    const pixels: number[] = []
+    ctx.putImageData = (image: ImageData) => {
+      for (let i = 0; i < image.data.length; i += 4) {
+        assert.equal(image.data[i], image.data[i + 1])
+        assert.equal(image.data[i], image.data[i + 2])
+        pixels.push(image.data[i])
+      }
+    }
+    const { get, strips } = await parse(await encodeTiff(ctx, 600, new AbortController().signal, { gray: true, uncompressed }))
+    assert.deepEqual(get(258), [8])
+    assert.deepEqual(get(259), [uncompressed ? 1 : 8])
+    assert.deepEqual(get(262), [1])
+    assert.deepEqual(get(277), [1])
+    assert.equal(strips[0].length, 28)
+    assert.equal(strips[0][0], 11)
+    assert.deepEqual([...strips[0]], pixels)
+  }
+})
+
 test('RGB single-strip TIFF contains 8-bit samples, correct inch density, top-left orientation and one page', async () => {
   const file = await encodeTiff(canvas(7, 5), 600, new AbortController().signal)
   const { get, strips } = await parse(file)

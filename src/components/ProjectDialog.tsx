@@ -74,7 +74,7 @@ export function ProjectDialog({ file, close, done }: {
       {file ? <>
         <strong className="block truncate" title={file.name}>{file.name}</strong>
         {data ? <>
-          <p>{data.doc.columns.length} 栏 · {panels(data.doc).length} 张子图 · {data.files.length} 个素材</p>
+          <p>{data.doc.settings.rowCounts ? '按行等高' : data.doc.columns.length + ' 栏'} · {panels(data.doc).length} 张子图 · {data.files.length} 个素材</p>
           <p>打开后，当前工作台会切换到此工程。可以在刷新或关闭前撤销。</p>
         </> : !error && <p role="status">正在校验工程与原图…</p>}
       </> : <>

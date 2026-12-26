@@ -2,10 +2,12 @@ import type { AssetsMap, CollageDocument, PhotoTile, Settings } from '../types/c
 import { defaultCrop, newColumn, newTile } from '../types/collage.ts'
 import { computeLayout, layoutCell, type Layout } from './layout.ts'
 import { appendGrid, arrangeGrid } from './grid.ts'
+import { arrangeRows, mosaicRows, rowOrder, withRowOrder } from './rows.ts'
+import { groupRight } from './mosaic.ts'
 import { labelBand } from './labels.ts'
 import { ownerOf, panels, replaceCell } from './panels.ts'
 
-export interface Slot { columnId: string; index: number }
+export interface Slot { columnId: string; index: number; after?: boolean; swapId?: string }
 
 export function usage(doc: CollageDocument): Record<string, number> {
   const counts: Record<string, number> = Object.create(null)
@@ -59,16 +61,45 @@ export function insertTiles(doc: CollageDocument, tiles: PhotoTile[], slot: Slot
   if (!tiles.length) return doc
   const dest = doc.columns.find(c => c.id === slot.columnId)
   if (!dest) return doc
+  if (doc.settings.rowCounts) {
+    const order = rowOrder(doc)
+    order.splice(Math.max(0, slot.index), 0, ...tiles)
+    return withRowOrder(doc, order)
+  }
   const next = [...dest.tiles]
   next.splice(Math.max(0, slot.index), 0, ...tiles)
   return { ...doc, columns: doc.columns.map(c => c === dest ? { ...c, tiles: next } : c) }
 }
 
-/** The slot index always refers to a gap in the pre-drag order. */
+/** Swap only on an actual image, not in a gutter, over a label or within a pair. */
+export function swapAt(doc: CollageDocument, layout: Layout, x: number, y: number, sourceId: string): Slot | null {
+  const hit = Object.values(layout.tiles).find(t => x >= t.x && x < t.x + t.width && y >= t.y && y < t.y + t.height)
+  const target = hit && ownerOf(doc, hit.id)
+  if (!hit || !target || target === ownerOf(doc, sourceId)) return null
+  return { columnId: hit.columnId, index: hit.index, swapId: target.id }
+}
+
+/** A regular insertion slot refers to a gap in the pre-drag order. */
 export function moveTile(doc: CollageDocument, tileId: string, slot: Slot): CollageDocument {
   const tile = ownerOf(doc, tileId)
   const dest = doc.columns.find(c => c.id === slot.columnId)
   if (!tile || !dest) return doc
+  if (slot.swapId) {
+    const other = ownerOf(doc, slot.swapId)
+    if (!other || other === tile) return doc
+    return { ...doc, columns: doc.columns.map(c => ({ ...c,
+      tiles: c.tiles.map(t => t === tile ? other : t === other ? tile : t),
+    })) }
+  }
+  if (doc.settings.rowCounts) {
+    const order = rowOrder(doc)
+    const from = order.indexOf(tile)
+    const to = slot.index - (from < slot.index ? 1 : 0)
+    if (from === to) return doc
+    order.splice(from, 1)
+    order.splice(Math.max(0, to), 0, tile)
+    return withRowOrder(doc, order)
+  }
   const sourceIndex = dest.tiles.indexOf(tile)
   let index = slot.index
   if (sourceIndex !== -1 && sourceIndex < index) index--
@@ -79,6 +110,19 @@ export function moveTile(doc: CollageDocument, tileId: string, slot: Slot): Coll
 export function moveByKey(doc: CollageDocument, tileId: string, key: string): CollageDocument {
   const tile = ownerOf(doc, tileId)
   if (!tile) return doc
+  if (doc.settings.rowCounts) {
+    const rows = mosaicRows(doc)
+    const r = rows.findIndex(row => row.includes(tile))
+    const i = rows[r].indexOf(tile)
+    const row = key === 'ArrowUp' ? r - 1 : key === 'ArrowDown' ? r + 1 : r
+    if (!rows[row]) return doc
+    const j = row === r ? i + (key === 'ArrowLeft' ? -1 : 1) : Math.min(i, rows[row].length - 1)
+    if (!rows[row][j]) return doc
+    const order = rows.flat()
+    const from = order.indexOf(tile)
+    const to = order.indexOf(rows[row][j])
+    return moveTile(doc, tileId, { columnId: doc.columns[0].id, index: to + (from < to ? 1 : 0) })
+  }
   const col = doc.columns.findIndex(c => c.tiles.includes(tile))
   const index = doc.columns[col].tiles.indexOf(tile)
   if (key === 'ArrowUp' || key === 'ArrowDown') {
@@ -91,6 +135,22 @@ export function moveByKey(doc: CollageDocument, tileId: string, key: string): Co
 
 /** Resolve into the pre-drag gap nearest the pointer, including gaps in empty columns. */
 export function slotAt(doc: CollageDocument, layout: Layout, x: number, y: number): Slot {
+  if (doc.settings.rowCounts) {
+    const columnId = doc.columns[0].id
+    let index = 0
+    for (const row of mosaicRows(doc)) {
+      const cell = layout.tiles[row[0].id]
+      if (y < cell.cellY! + cell.cellHeight! + layout.gap / 2) {
+        for (const t of row) {
+          if (x < (layout.tiles[t.id].x + groupRight(layout, t)) / 2) return { columnId, index }
+          index++
+        }
+        return { columnId, index, after: true }
+      }
+      index += row.length
+    }
+    return { columnId, index, after: true }
+  }
   const column = layout.columns.find(c => x < c.x + c.width + layout.gap / 2) ?? layout.columns.at(-1)!
   const tiles = doc.columns[column.index].tiles
   const index = tiles.findIndex(tile => {
@@ -122,6 +182,7 @@ export function autoFill(doc: CollageDocument, assets: AssetsMap) {
 }
 
 export function setColumnCount(doc: CollageDocument, assets: AssetsMap, count: number): CollageDocument {
+  if (doc.settings.rowCounts) return arrangeRows(doc, [count])
   if (count === doc.columns.length || !Number.isInteger(count) || count < 1 || count > 6) return doc
   if (doc.settings.grid) return arrangeGrid(doc, count)
   const extras = doc.columns.slice(count).flatMap(c => c.tiles)

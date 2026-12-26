@@ -1,18 +1,39 @@
 .modal:has(.scale-dialog) { width: min(442px, calc(100vw - 32px)); overscroll-behavior: contain }
 .scale-dialog { margin-top: 14px; min-width: 0 }
-.scale-dialog .scale-source {
-  display: grid;
-  grid-template-columns: 86px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
+.modal:has(.scale-workspace) { width: min(1020px, calc(100vw - 32px)) }
+.scale-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 37%; gap: 24px }
+.scale-form, .scale-measure { min-width: 0 }
+.scale-measure { display: flex; flex-direction: column; gap: 8px }
+.scale-tools span { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums }
+.scale-tools .icon-btn[aria-pressed=true] { background: #e4edff; color: var(--blue) }
+.measure-stage {
+  flex: auto; min-height: 220px; height: clamp(250px, calc(100dvh - 323px), 410px);
+  overflow: auto; display: flex; border-radius: 8px; background: #e7ebf1;
+  overscroll-behavior: contain; color: var(--muted); position: relative;
 }
-.scale-dialog .scale-source img {
-  width: 100%;
-  height: 78px;
-  object-fit: contain;
-  background: #f4f6fa;
-  border: 1px solid var(--hairline);
-  border-radius: 7px;
+.measure-stage > span { position: absolute; inset: 0; display: grid; place-items: center }
+.measure-image { margin: auto; flex: none; position: relative; cursor: crosshair; touch-action: none; user-select: none }
+.measure-image.pan { cursor: grab }
+.measure-image.pan:active { cursor: grabbing }
+.measure-image img, .measure-image svg {
+  position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; pointer-events: none;
+}
+.measure-image button {
+  position: absolute; width: 24px; height: 24px; transform: translate(-50%, -50%); cursor: move;
+  border-radius: 50%; display: grid; place-items: center;
+}
+.measure-image button::after {
+  content: ''; width: 12px; height: 12px; border: 2px solid #162137; border-radius: 50%;
+  background: #ffda38; box-shadow: 0 0 0 1.5px white;
+}
+.measure-feedback strong { font-variant-numeric: tabular-nums; color: var(--blue-dark); white-space: nowrap }
+.measure-feedback .btn { flex: none }
+.scale-measure p.scale-note { margin: 0 }
+@media (max-width: 860px) {
+  .modal:has(.scale-workspace) { width: min(560px, calc(100vw - 24px)) }
+  .scale-workspace { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .measure-stage { height: clamp(180px, 32dvh, 300px); min-height: 180px }
+  .scale-tools { flex-wrap: wrap }
 }
 .scale-dialog label { font-weight: 550 }
 .scale-dialog input, .scale-dialog select {
@@ -52,7 +73,8 @@
 .scale-dialog .scale-warning { color: #9a3c11 }
 .scale-dialog .dialog-foot { margin-top: 16px }
 @media (max-width: 400px) {
-  .scale-dialog .scale-source { grid-template-columns: 64px minmax(0, 1fr); gap: 8px }
+  .scale-tools strong { width: 100% }
+  .measure-feedback { flex-wrap: wrap }
   .scale-dialog .scale-values label { grid-template-columns: 5.5em minmax(0, 1fr) }
   .scale-dialog input { appearance: textfield }
   .scale-dialog input::-webkit-inner-spin-button { appearance: none }

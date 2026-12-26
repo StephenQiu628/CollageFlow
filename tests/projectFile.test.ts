@@ -24,7 +24,7 @@ function fixture() {
   doc.columns[1].tiles.push(newTile('a', 'repeat'))
   Object.assign(doc.settings, {
     grid: true, print: { widthMm: 87.5, ppi: 600 }, exportMode: 'print',
-    labels: { ...defaultLabels, enabled: true }, svgText: { enabled: true, font: 'Arial', sizePt: 8, spacing: false },
+    labels: { ...defaultLabels, enabled: true }, svgText: { enabled: true, font: 'Arial', sizePt: 8, spacing: false, mode: 'relative' },
   })
   const assets: Record<string, PhotoAsset> = {}
   const blobs: Record<string, Blob> = {}

@@ -107,10 +107,6 @@
 .journal-weak button:focus-visible { outline-offset: -1px }
 .journal-weak li > span:last-child { flex: none }
 .journal-manual li { list-style: disc; margin-left: 16px }
-.modal:has(.journal-body) .dialog-foot {
-  border-top: 1px solid var(--hairline); padding: 14px 0 16px;
-  position: sticky; bottom: 0; background: #fff; margin: 16px 0 -16px;
-}
 .journal-footer > span { font-size: 12px }
 @media (max-width: 880px) {
   .journal-footer { flex-wrap: wrap; justify-content: flex-end }

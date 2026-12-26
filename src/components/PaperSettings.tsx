@@ -216,6 +216,18 @@ export function SvgSettings({ tile }: { tile?: PhotoTile }) {
           : settings.svgText ? '已保留 SVG 原字号。开启后统一图内可编辑文字。' : '导入含可编辑文字的 SVG 时，将自动开启。'}</p>
         <WidthControl/>
         <Slider name="SVG 字号" min={3} max={36} step={0.1} unit="pt" value={s.sizePt} onChange={sizePt => set({ sizePt })}/>
+        <label className="flex items-center gap-3 svg-font"><span>层级</span>
+          <select className="paper-field" value={s.mode ?? 'uniform'} aria-label="SVG 字号层级"
+            onChange={e => set({ mode: e.target.value as SvgText['mode'] })}>
+            <option value="uniform">统一正文，保留上下标</option>
+            <option value="relative">等比保留字号层级</option>
+            <option value="flat">全部强制同字号</option>
+          </select>
+        </label>
+        {s.enabled && s.mode === 'relative' && <p className="setting-hint mt-1">
+          将每张图最常用的字号调至 {s.sizePt} pt，其他文字等比缩放。请复查小字。
+        </p>}
+        {s.enabled && s.mode === 'flat' && <p className="setting-hint warn mt-1">上下标也会与正文一样大。</p>}
         <label className="flex items-center gap-3 svg-font"><span>字体</span>
           {fontSelect(s.font, 'SVG 字体', v => set({ font: v as SvgText['font'] }), true)}
         </label>

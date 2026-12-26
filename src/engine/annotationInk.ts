@@ -108,7 +108,7 @@ export function annotationGeometry(
 }
 export type AnnotationGeometry = ReturnType<typeof annotationGeometry>
 
-const patterns = { solid: [], dash: [4, 2.5], dot: [0, 2.5], 'dash-dot': [4, 2.5, 0, 2.5] }
+export const patterns = { solid: [], dash: [4, 2.5], dot: [0, 2.5], 'dash-dot': [4, 2.5, 0, 2.5] }
 
 export function paintAnnotation(ctx: CanvasRenderingContext2D, g: AnnotationGeometry): void {
   const { mark, frame, x1, y1, x2, y2, weight, bar, start, end, wingX, wingY } = g

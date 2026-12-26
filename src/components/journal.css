@@ -1,0 +1,140 @@
+/* A proof and its settings share the same page. The artwork is always
+   rendered with the export engine and fitted without additional cropping. */
+.modal:has(.journal-body) { width: min(1100px, calc(100vw - 32px)) }
+.journal-body {
+  display: grid; grid-template-columns: minmax(305px, 35%) minmax(0,1fr);
+  margin-top: 16px; font-size: 13px; line-height: 1.55; font-variant-numeric: tabular-nums;
+}
+.journal-controls { padding-right: 22px; border-right: 1px solid var(--hairline); min-width: 0 }
+.journal-results { padding-left: 22px; min-width: 0 }
+.publisher-options {
+  display: flex; align-items: center; gap: 2px; border-radius: 8px;
+  padding: 3px; background: #edf1f7; margin-bottom: 10px;
+}
+.publisher-options button {
+  flex: auto; font-size: 12px; font-weight: 550; height: 30px; white-space: nowrap; color: var(--muted); border-radius: 6px;
+}
+.publisher-options button:hover { color: var(--blue) }
+.publisher-options button[aria-pressed=true] { background: #fff; color: var(--blue-dark); box-shadow: 0 1px 3px #20396021 }
+.journal-select, .journal-control {
+  display: flex; align-items: center; margin-top: 4px; padding: 0 8px;
+  height: 34px; border: 1px solid #ccd6e6; border-radius: 6px; width: 100%;
+  min-width: 0; background: white; font-size: 13px; color: var(--ink); text-overflow: ellipsis;
+}
+.journal-select:focus-visible, .journal-control:focus-within { outline: 1.5px solid var(--blue); outline-offset: -1px }
+.journal-control { color: var(--muted); font-size: 12px }
+.journal-control input { outline: none; flex: 1; min-width: 0; font-size: 13px; color: var(--ink) }
+.journal-controls > select { font-weight: 560 }
+.journal-controls > label, .journal-width, .journal-pair, .journal-switches {
+  display: block; margin-top: 14px; font-size: 12px; color: var(--muted)
+}
+.journal-pair, .journal-switches { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.journal-value { font-size: 13px; height: 34px; line-height: 34px; margin-top: 4px; color: var(--ink); font-weight: 550 }
+.journal-width > div { margin-top: 4px }
+.journal-width .btn { flex: 1; height: 34px; min-width: 0; font-size: 12px; padding: 0 2px }
+.journal-switches label {
+  cursor: pointer; color: var(--ink); display: flex; align-items: center; gap: 6px; accent-color: var(--blue)
+}
+.journal-controls .journal-caption, .journal-controls .journal-warn, .journal-rules p, .journal-manual p {
+  margin-top: 5px; font-size: 12px; line-height: 1.6; color: var(--muted);
+}
+.journal-controls .journal-warn { color: #87510c }
+.journal-rules { border-top: 1px solid var(--hairline); margin-top: 16px; padding-top: 13px }
+.journal-rules h3, .journal-rules a { display: inline-flex; align-items: center; gap: 6px; font-weight: 560 }
+.journal-rules a { font-size: 12px; gap: 4px; margin: 6px 12px 0 0; color: var(--blue-dark) }
+.journal-rules a:hover { text-decoration: underline }
+.journal-rules a .lucide { width: 12px; height: 12px }
+.journal-heading, .journal-score, .journal-dimensions {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+}
+.journal-heading .btn { font-size: 12px; height: 30px; padding-inline: 9px }
+.journal-score { gap: 7px; font-size: 12px; color: var(--muted) }
+.journal-score strong { font-size: 21px; font-weight: 650; color: var(--ink) }
+.journal-score strong:last-of-type { color: var(--blue-dark) }
+.journal-score .lucide { width: 17px; height: 17px; margin-inline: 3px }
+.journal-preview {
+  position: relative; width: 100%; cursor: zoom-in;
+  display: flex; margin-block: 11px 8px; height: clamp(170px, 29vh, 285px);
+  background: #ebeff5; border-radius: 7px; padding: 12px; color: var(--muted);
+}
+.journal-preview > * { margin: auto }
+.journal-preview img { max-height: 100%; max-width: 100%; box-shadow: 0 1px 4px #15315926 }
+.journal-preview img + svg {
+  position: absolute; right: 8px; bottom: 8px; padding: 5px;
+  background: #ffffffee; width: 28px; height: 28px; border-radius: 5px;
+}
+.journal-preview:hover img + svg { color: var(--blue) }
+.journal-results .modal:has(.journal-expanded) { width: min(1140px, calc(100vw - 32px)) }
+.journal-expanded { overflow: auto; overscroll-behavior: contain; max-height: 68dvh; margin-block: 12px; background: #ebeff5 }
+.journal-expanded img { margin: auto; max-width: none }
+.journal-expanded.locating { max-height: 56dvh }
+.journal-sheet { width: max-content; position: relative; overflow: hidden; margin-inline: auto }
+.journal-location {
+  position: absolute; inset: auto; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--blue), inset 0 0 0 3px #fff, 0 0 0 1px #fff, 0 0 0 1800px #13264680;
+}
+.journal-advice { flex: 1 1 315px; overflow-wrap: anywhere; line-height: 1.6 }
+.journal-advice strong { color: var(--ink); font-size: 13px }
+.journal-advice + .btn { color: var(--blue-dark) }
+.journal-jump { display: none }
+.journal-alert {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; text-align: left; color: #84500f;
+  font-size: 12px; line-height: 1.5; margin-top: 4px; padding-block: 2px;
+}
+.journal-alert span { color: var(--blue-dark) }
+.journal-alert:hover span { text-decoration: underline }
+.journal-preview[aria-busy=true] img { opacity: .55 }
+.journal-dimensions { color: var(--muted); font-size: 12px; gap: 4px }
+.journal-checklist { margin-top: 10px }
+.journal-check {
+  display: grid; grid-template-columns: 7em 4.4em minmax(0,1fr); align-items: baseline;
+  gap: 8px; padding: 7px 0; border-top: 1px solid var(--hairline); color: var(--muted); font-size: 12px;
+}
+.journal-check span:first-child { color: var(--ink); font-size: 13px }
+.journal-check strong { color: #176b55; font-weight: 600 }
+.journal-check .deduct, .journal-results .journal-weak { color: #84500f }
+.journal-results details { font-size: 12px; margin-top: 9px; color: var(--muted) }
+.journal-results summary { cursor: pointer; font-weight: 550; padding-block: 2px }
+.journal-results ul { margin-block: 4px; line-height: 1.65 }
+.journal-weak ul { max-height: 88px; overflow: auto }
+.journal-weak li { display: flex; gap: 10px; justify-content: space-between; align-items: center }
+.journal-weak button {
+  min-width: 0; min-height: 28px; display: flex; align-items: center; gap: 5px;
+  text-align: left; color: var(--blue-dark); font-size: 12px;
+}
+.journal-weak button .lucide { width: 14px; height: 14px; flex: none }
+.journal-weak button:hover span { text-decoration: underline }
+.journal-weak button:focus-visible { outline-offset: -1px }
+.journal-weak li > span:last-child { flex: none }
+.journal-manual li { list-style: disc; margin-left: 16px }
+.modal:has(.journal-body) .dialog-foot {
+  border-top: 1px solid var(--hairline); padding: 14px 0 16px;
+  position: sticky; bottom: 0; background: #fff; margin: 16px 0 -16px;
+}
+.journal-footer > span { font-size: 12px }
+@media (max-width: 880px) {
+  .journal-footer { flex-wrap: wrap; justify-content: flex-end }
+  .journal-footer .subtle { display: none }
+  .journal-footer .journal-jump { display: inline-flex; color: var(--blue-dark); margin-right: auto; font-size: 12px }
+  .journal-body { grid-template-columns: minmax(0,1fr) }
+  .journal-controls { border-right: 0; padding-right: 0 }
+  .journal-results { margin-top: 16px; border-top: 1px solid var(--hairline); padding: 14px 0 0 }
+  .journal-preview { height: 28dvh }
+}
+@media (max-width: 550px) {
+  .journal-footer .journal-jump { flex-basis: 100%; justify-content: center }
+  .modal:has(.journal-body) .journal-footer { padding-top: 8px }
+  .journal-footer span { display: none }
+  .journal-footer { justify-content: flex-end }
+  .journal-check { grid-template-columns: 1fr auto; gap: 2px }
+  .journal-check span:last-child { grid-column: 1 / -1 }
+  .journal-switches { gap: 4px }
+  .journal-width .btn { white-space: normal; height: auto; min-height: 34px; line-height: 1.4; padding: 4px }
+  .journal-weak li { gap: 4px; flex-wrap: wrap }
+  .journal-weak button { max-width: 100% }
+  .journal-weak li > span:last-child { margin-left: auto }
+  .journal-expanded.locating { max-height: 42dvh }
+  .journal-controls input[type=number]::-webkit-inner-spin-button { appearance: none }
+  .journal-heading { justify-content: center }
+  .journal-results { padding-bottom: 8px }
+}

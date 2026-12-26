@@ -1,0 +1,63 @@
+.inspector .mark-tools { padding-bottom: 14px }
+.mark-instruments {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+.mark-instruments .btn.small {
+  grid-column: span 3;
+  flex-direction: column;
+  gap: 3px;
+  height: 50px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.mark-instruments .btn[aria-label=绘制双向箭头] { letter-spacing: -.04em }
+.mark-instruments .btn.small .lucide { width: 18px; height: 18px }
+.mark-properties > select { width: 100% }
+.mark-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 10px }
+.mark-fields .slider-row:not(.compact) {
+  display: grid;
+  grid-template-columns: auto minmax(24px, 1fr) 65px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.mark-fields .slider-row > div { display: contents }
+.mark-fields .slider-row input[type=range] { grid-area: 1 / 2; margin: 0 }
+.mark-fields .value-input { width: 65px; padding-inline: 5px }
+.mark-fields .value-input input { width: 36px; font-size: 12px }
+.mark-dashes .btn.small { padding-inline: 4px }
+.mark-dashes svg { width: 100%; height: 9px }
+.mark-colors { padding: 3px 2px }
+.mark-colors .swatch, .mark-colors .custom-color { width: 28px; height: 28px; border-radius: 6px }
+.mark-actions { padding-top: 12px; border-top: 1px solid var(--hairline) }
+.inspector .mark-fields textarea.paper-field {
+  width: 100%;
+  height: 60px;
+  min-height: 48px;
+  padding: 6px 8px;
+  line-height: 1.6;
+  scroll-margin: 64px 0 12px;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.mark-symbols {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin-top: 5px;
+  border-radius: 6px;
+  background: #f4f6fa;
+}
+.mark-symbols button { height: 28px; border-radius: 5px; font-size: 15px }
+.mark-symbols button:hover { background: var(--blue-soft); color: var(--blue-dark) }
+.mark-composer .mark-more { width: 100%; justify-content: space-between; height: 26px; padding-inline: 3px }
+.mark-more[aria-expanded=true] { color: var(--blue-dark) }
+.mark-more[aria-expanded=true] .lucide { transform: rotate(180deg) }
+.mark-symbols.extra { grid-template-columns: repeat(10, minmax(0, 1fr)); margin-top: 2px }
+.mark-symbols.extra:not(:last-child) button { font-size: 19px }
+.mark-contrast { padding: 6px 8px; background: #fff6e8; border-radius: 6px }

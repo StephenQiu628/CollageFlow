@@ -1,0 +1,26 @@
+{
+  "productName": "CollageFlow",
+  "identifier": "app.collageflow.editor",
+  "version": "1.0.0",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main",
+      "create": false,
+      "title": "CollageFlow · 论文组图",
+      "width": 1280,
+      "height": 800,
+      "center": true,
+      "minWidth": 720,
+      "minHeight": 500,
+      "dragDropEnabled": false
+    }]
+  },
+  "bundle": {
+    "active": true,
+    "category": "GraphicsAndDesign",
+    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": { "minimumSystemVersion": "14.0" }
+  }
+}

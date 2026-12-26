@@ -1,0 +1,142 @@
+/* The inspector uses the same controls in the desktop rail and the narrow drawer. */
+.inspector-tabs {
+  position: sticky; top: 0; z-index: 4; display: flex; padding: 0 6px;
+  align-items: center; justify-content: space-between; height: 51px;
+  background: #fff; border-bottom: 1px solid var(--hairline);
+}
+.inspector-tabs > button:not(.icon-btn) {
+  flex: 1 1 auto; height: 100%; position: relative; white-space: nowrap;
+  font-size: 13px; color: var(--muted); font-weight: 500;
+}
+.inspector-tabs > button:hover { color: var(--blue) }
+.inspector-tabs > button[aria-pressed=true] { color: var(--blue); font-weight: 600 }
+.inspector-tabs > button[aria-pressed=true]::after {
+  content: ""; position: absolute; height: 2px; left: 12%; right: 12%; bottom: -1px; background: var(--blue)
+}
+.inspector-tabs > button.enabled::before {
+  content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--blue); vertical-align: middle; margin: -2px 4px 0 0;
+}
+.inspector :is(button, input, select) { scroll-margin-top: 60px; scroll-margin-bottom: 10px }
+.inspector .side-heading { height: 55px }
+.inspector .layout-choice { margin-bottom: 16px }
+.inspector .grid-hint { margin: -5px 0 15px }
+.inspector .setting-hint { color: var(--muted); font-size: 12px; line-height: 1.65 }
+.inspector .warn { color: #90500d }
+.inspector .asset-info { margin-bottom: 12px }
+.inspector .replace-photo { margin-bottom: 7px }
+.inspector .inset-panel { margin-block: 6px 18px }
+.inspector .inset-panel > .grid .btn { font-size: 13px }
+.inspector .pair-controls { margin: 10px 0 }
+.inspector .pair-controls .slider-row { margin: 0 }
+.inspector .switch[aria-pressed=true] { background: var(--blue) }
+.inspector .switch[aria-pressed=true] span { transform: translateX(14px) }
+.inspector .paper-field {
+  display: block; background-color: #fff; height: 32px; border-radius: 6px; color: var(--ink);
+  min-width: 0; font-size: 13px; border: 1px solid #d8dfeb; padding: 0 6px;
+}
+.inspector .paper-field:focus { outline: 1px solid var(--blue); outline-offset: -1px }
+.inspector select.paper-field { flex: 1; text-overflow: ellipsis }
+.inspector .print-basis { margin-bottom: 16px }
+.inspector .journal-entry:not(:disabled) { color: var(--blue-dark); border-color: #b9cffa; background: #f2f6ff }
+.inspector .journal-entry:not(:disabled):hover { background: #e3edff }
+.print-basis .lucide { width: 15px; color: var(--muted) }
+.inspector .basis-field { display: inline-flex; gap: 4px; font-size: 12px; align-items: center; color: var(--muted) }
+.basis-field .paper-field { width: 65px; text-align: center }
+.inspector .basis-presets { margin-top: 9px }
+.inspector .basis-presets .btn { padding: 0; height: 30px; font-size: 12px }
+.inspector .paper-width-footer { padding-top: 18px }
+.inspector .svg-font { margin-bottom: 8px }
+.inspector .setting-hint + .print-basis { margin-top: 16px }
+.inspector .paper-checkbox {
+  display: flex; align-items: center; gap: 7px; margin-top: 16px; cursor: pointer; accent-color: var(--blue)
+}
+.inspector .svg-list { margin-block: 10px }
+.svg-list li {
+  display: flex; align-items: center; gap: 10px; line-height: 1.5;
+  font-size: 12px; padding-block: 9px; border-bottom: 1px solid var(--hairline);
+}
+.svg-list li.current { color: var(--blue-dark); font-weight: 600 }
+.svg-list li span:last-child { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px }
+.svg-list li .lucide { width: 14px; height: 14px }
+.text-findings { margin-top: 13px }
+.text-findings button {
+  display: grid; width: 100%; margin-top: 5px; text-align: left; font-size: 12px;
+  color: var(--blue-dark); padding-block: 5px; gap: 3px; border-bottom: 1px solid var(--hairline);
+}
+.text-findings button:hover span:first-child { text-decoration: underline }
+.svg-exceptions { margin-top: 13px }
+.svg-exceptions .text-findings { max-height: 160px; overflow-y: auto; margin-top: 0 }
+.svg-exceptions .text-findings button { scroll-margin-block: 4px }
+.svg-exceptions > .btn { color: var(--blue-dark) }
+.inspector .sample-numbers {
+  display: flex; align-items: center; justify-content: space-around; width: 100%;
+  border: 1px solid var(--hairline); height: 46px; gap: 3px; padding: 0 8px; font-size: 19px;
+  border-radius: 7px; margin-bottom: 9px; font-synthesis: weight style; overflow: hidden;
+}
+.sample-numbers span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.inspector .paper-options { margin-block: 8px }
+.inspector .paper-options .btn { padding: 0; height: 31px }
+.inspector .paper-options[aria-label] .btn { font-family: inherit; font-size: 14px }
+.inspector .sequence-controls { margin: 12px 0 15px }
+.inspector .sequence-controls input { width: 52px; text-align: center }
+.inspector .font-controls { margin-bottom: 12px }
+.inspector .number-color { gap: 14px; margin: -4px 0 14px }
+.number-color label { display: flex; align-items: center; gap: 10px }
+.number-color input { width: 34px; border: 1px solid var(--hairline); padding: 2px; border-radius: 6px; height: 31px }
+.inspector .paper-options + .slider-row { margin-top: 12px }
+.inspector .number-options .slider-row { margin-bottom: 10px }
+.inspector .individual-number { margin: 10px 0 12px; padding: 10px; background: #f5f8ff; border-radius: 7px }
+.individual-number input { width: 86px }
+.individual-number > div + div { margin-top: 6px; font-size: 12px }
+.inspector .individual-number .link-btn { color: var(--blue-dark) }
+.inspector .reset-style { color: var(--blue-dark); margin-top: 10px }
+.tile .panel-number {
+  touch-action: none; position: absolute; cursor: move; display: block; z-index: 1;
+  min-height: 0; padding: 0; background: transparent; line-height: 0; border-radius: 1px;
+}
+.tile .panel-number canvas { max-width: none; pointer-events: none }
+.tile .panel-number::after { content: ""; position: absolute; inset: -4px }
+.tile .panel-number:hover, .tile .panel-number:focus-visible {
+  outline: 1px dashed var(--blue); outline-offset: 2px;
+}
+.tile .panel-number:disabled, .drag-active .panel-number { opacity: 1; pointer-events: none }
+.tile:has(.panel-number) .cropped-marker { top: auto; bottom: 5px }
+.tile:has(.panel-number:hover) .tile-actions, .tile:has(.inset-photo:hover, .inset-source:hover, .inset-resize:hover) .tile-actions,
+.tile:has(.panel-number:hover) .height-handle { opacity: 0; pointer-events: none }
+.tile:has(.inset-photo[aria-pressed=true]) .height-handle { opacity: 0; pointer-events: none }
+@media (max-width:979px) {
+  .inspector-tabs { padding: 0 5px }
+  .inspector-tabs > button:not(.icon-btn) { font-size: 12px }
+}
+
+.modal:has(.source-note) { width: min(910px, calc(100vw - 32px)) }
+.dialog-body .source-note { margin: 8px 0; font-size: 12px }
+.dialog-body .source-note.warn { color: #90500d }
+/* The dialog is centred. Changing its height during a drag would move
+   the entire artwork under the pointer exactly when a warning appears. */
+.source-validation { height: 29px; margin-top: 8px; overflow: auto }
+.source-validation .source-note { margin: 0 }
+.source-validation .text-action { white-space: nowrap }
+.source-preview { background: #edf1f6; padding: 12px; border-radius: 7px }
+.source-stage { position: relative; margin: auto; background-color: #fff; overflow: hidden }
+.source-stage img { width: 100%; height: 100%; pointer-events: none }
+.source-stage button.text-target {
+  display: block; position: absolute; border: 0; cursor: move; min-height: 5px;
+  background-color: transparent; touch-action: none; min-width: 5px; scroll-margin: 0;
+}
+.text-target::after { content: ""; position: absolute; inset: -3px }
+.source-stage button.text-target[data-check=review] { background: #e68b2017; outline: 1px dashed #ac5a08 }
+.source-stage button.text-target:hover { background: #275ce712; outline: 1px dashed #275ce7 }
+.source-stage button.text-target[aria-pressed=true] { outline: 1px solid var(--blue); outline-offset: 2px; background: #275ce70e }
+.source-controls { margin-top: 14px; display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); align-items: center; gap: 20px }
+.source-controls label { display: flex; gap: 10px; align-items: center }
+.source-controls label span { text-align: right; width: 32px }
+.source-controls input { min-width: 30px; flex: 1; accent-color: var(--blue) }
+@media (max-width: 650px) {
+  .source-validation { height: 50px }
+  .source-controls { grid-template-columns: minmax(0,1fr); gap: 14px }
+  .source-preview { padding: 4px }
+  .modal:has(.source-note) .dialog-foot .btn { padding-inline: 9px }
+}
+@media (max-width: 380px) { .source-validation { height: 68px } }

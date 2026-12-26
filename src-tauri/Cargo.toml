@@ -1,0 +1,28 @@
+[package]
+name = "collageflow"
+version = "1.0.0"
+edition = "2021"
+description = "CollageFlow 论文组图"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+rfd = { version = "0.18", default-features = false }
+tempfile = "3"
+open = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+webp = { version = "0.3", default-features = false }
+png = "0.18"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+strip = "symbols"
+opt-level = "s"
+panic = "abort"

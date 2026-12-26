@@ -1,0 +1,292 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, CircleAlert, Download, Eye, LoaderCircle, Scan } from 'lucide-react'
+import { useEditor } from '../state/editor.ts'
+import { changeSettings } from '../engine/document.ts'
+import { exportPlan, formats, MAX_EDGE, MAX_WEBP_EDGE } from '../engine/exportPlan.ts'
+import { renderCanvas, saveDownload } from '../engine/exportCanvas.ts'
+import { DEFAULT_PRINT, MAX_PPI, toPixels, withDensity } from '../engine/print.ts'
+import { Slider } from './Controls.tsx'
+import { useSvgReview } from '../hooks/useSvgReview.ts'
+import { svgExceptions } from '../engine/typography.ts'
+import { useJournalScore } from '../hooks/useJournal.ts'
+import { journalById } from '../engine/journals.ts'
+import { Dialog } from './Dialog.tsx'
+import type { Settings } from '../types/collage.ts'
+import './print.css'
+
+const widths = [1200, 2400, 3600]
+const mimeTypes = Object.keys(formats) as Settings['exportFormat'][]
+
+function PrintField({ name, unit, value, min, max, presets, update }: {
+  name: string; unit: string; value: string; min: number; max: number
+  presets: number[]; update: (value: string) => void
+}) {
+  return <div className="print-row">
+    <label>
+      <span>{name}</span>
+      <span className="print-input">
+        <input type="number" aria-label={'导出' + name} value={value} min={min} max={max}
+          step={unit === 'mm' ? 'any' : 1} inputMode={unit === 'mm' ? 'decimal' : 'numeric'}
+          onChange={e => update(e.target.value)} onFocus={e => e.target.select()}/>
+        {unit}
+      </span>
+    </label>
+    <div className="print-presets">
+      {presets.map(n => <button key={n} className="btn small" aria-pressed={n === Number(value)}
+        aria-label={n + ' ' + unit} onClick={() => update(String(n))}>{n}</button>)}
+    </div>
+  </div>
+}
+
+function printSize(width: number, height: number, ppi: number) {
+  const mm = (n: number) => (n * 25.4 / ppi).toFixed(1)
+  return mm(width) + ' × ' + mm(height) + ' mm'
+}
+
+interface Props { close: () => void; notify: (text: string) => void; direct: boolean }
+export function ExportDialog({ close, notify, direct }: Props) {
+  const { doc, assets, edit } = useEditor()
+  const print = doc.settings.print ?? DEFAULT_PRINT
+  const [mode, setMode] = useState<'pixels' | 'print'>(doc.settings.exportMode ?? (doc.settings.print ? 'print' : 'pixels'))
+  const printing = mode === 'print'
+  const [mm, setMm] = useState(String(print.widthMm))
+  const [density, setDensity] = useState(String(print.ppi))
+  const [width, setWidth] = useState(String(doc.settings.exportWidth))
+  const [custom, setCustom] = useState(!widths.includes(doc.settings.exportWidth))
+  const [format, setFormat] = useState(doc.settings.exportFormat)
+  const [quality, setQuality] = useState(Math.round(doc.settings.exportQuality * 100))
+  const [progress, setProgress] = useState<number | null>(null)
+  const [error, setError] = useState('')
+  const [proof, setProof] = useState<{ url: string; blob: Blob }>()
+  const [full, setFull] = useState(false)
+  const region = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (proof) return () => URL.revokeObjectURL(proof.url)
+  }, [proof])
+  const pending = progress !== null
+  const controller = useRef<AbortController | null>(null)
+  const { plan, outputSettings, warning } = useMemo(() => {
+    try {
+      const widthMm = Number(mm)
+      const ppi = Number(density)
+      if (printing && (!Number.isFinite(widthMm) || widthMm < 10 || widthMm > 1000)) {
+        throw new RangeError('请输入 10 至 1000 mm 之间的版面宽度')
+      }
+      const target = printing ? toPixels(widthMm, ppi) : Number(width)
+      if (printing && target > MAX_EDGE) {
+        throw new RangeError('目标宽度为 ' + target + ' px，超过画布上限，请减小版面宽度或降低分辨率')
+      }
+      const settings: Settings = { ...doc.settings, exportWidth: target, exportFormat: format }
+      if (printing || doc.settings.print || doc.settings.exportMode) settings.exportMode = mode
+      if (printing && (settings.print?.widthMm !== widthMm || settings.print.ppi !== ppi)) {
+        settings.print = { widthMm, ppi }
+      }
+      const plan = exportPlan({ ...doc, settings }, assets, target, format)
+      return { plan, outputSettings: settings }
+    } catch (e) {
+      return { warning: e instanceof Error ? e.message : '无法计算导出尺寸' }
+    }
+  }, [doc, assets, width, format, mode, printing, mm, density])
+
+  const { labels, svgText } = doc.settings
+  const review = useSvgReview(doc, assets, plan?.adjusted ? outputSettings : undefined)
+  const report = useJournalScore(doc, assets, outputSettings, review)
+  const journal = outputSettings?.journal && journalById(outputSettings.journal.id)
+  const proofOnly = journal && ['pj','nature'].includes(journal.id) ? journal.manual : ''
+  const score = outputSettings?.journal && journalById(outputSettings.journal.id).name +
+    (report ? ' · 排版 ' + report.score + ' / 100' : ' · 正在检查文字…')
+  const notes = [...new Set(plan?.annotations.filter(m => m.ink.text || m.ink.bar).map(m => m.mark.sizePt))]
+  const fontSummary = [
+    !!plan?.labelCount && labels?.enabled && '编号 ' + labels.sizePt + ' pt',
+    !!plan?.adjusted && svgText?.enabled && 'SVG 文字 ' + svgText.sizePt + ' pt',
+    !!notes.length && '标注 ' + (notes.length > 2 ? '多种字号' : notes.join('、') + ' pt'),
+  ].filter(Boolean).join(' · ')
+  const basis = outputSettings?.print?.widthMm ?? DEFAULT_PRINT.widthMm
+  const dimensions = !plan ? '' : printing ? basis + ' mm · ' + density + ' ppi'
+    : fontSummary ? '按 ' + basis + ' mm 插入时约 ' + Math.round(plan.width * 25.4 / basis) + ' ppi' : ''
+  const insetCount = plan?.draws.reduce((n, row) => n + row.insets.length, 0) ?? 0
+  const fittedNotes = plan?.annotations.filter(m => m.ink.fitted).length
+  const draftNotes = plan?.annotations.filter(({ mark: m }) => m.kind === 'text' &&
+    (!m.text.trim() || m.text.trim() === '文字')).length
+  const invisible = plan?.annotations.filter(({ mark: m }) => (m.kind === 'text' || m.calibration) &&
+    m.color.toLowerCase() === '#ffffff' && m.fill === 'white').length
+  const exceptions = useMemo(() => svgExceptions(doc, assets), [doc, assets])
+  const zoomed = exceptions.some(row => row.inset && !row.inset.assetId)
+
+  const checks = plan ? [
+    !!insetCount && journal?.id === 'apaccd' && 'ACS Polymers Au 建议避免嵌入小图，可改为并排子图。',
+    !!draftNotes && draftNotes + ' 处标注可能仍是占位文字，请核对内容。',
+    plan.annotations.some(m => m.overInset) ? '显微标尺与小图重叠。标尺只对应主图，请先拖回主图。'
+      : plan.annotations.some(m => m.ink.bar) && '请核对显微标尺与原图标定。标尺只对应主图。',
+    !!invisible && invisible + ' 处标注为白字白底，请更换字色或底色。',
+    ...(report?.items.filter(row => row.points < row.weight).map(row => row.name + ' · ' + row.detail) ?? []),
+    plan.repeated && '编号有重复，请检查手动设置的文字。',
+    !!plan.fitted && plan.fitted + ' 个编号因空间不足已缩小，建议缩短编号或加宽图格。',
+    !!plan.cropped && plan.cropped + ' 张图有裁切，请核对坐标轴、图例和标尺。',
+    !!insetCount && '请检查 ' + insetCount + ' 张小图是否遮住数据、图例或标尺。',
+    !!fittedNotes && fittedNotes + ' 处文字因空间不足已缩小，请缩短标注或移到整张画布。',
+    !!plan.annotations.length && '共 ' + plan.annotations.length + ' 处手动标注，请复查位置与箭头指向。',
+    !!zoomed && svgText?.enabled && '部分放大图的文字随图放大，字号与主图不同。',
+    !!plan.upscaled && plan.upscaled + ' 张图将被放大，细节受原图分辨率限制。',
+    !!plan.insetUpscaled && plan.insetUpscaled + ' 张小图将放大原始像素。',
+    !!(plan.upscaled || plan.insetUpscaled) && !!plan.maxNativeWidth && '不放大原图时，整图最宽约 ' + plan.maxNativeWidth + ' px。',
+    !!plan.outlined && plan.outlined + ' 张 SVG 未识别出可编辑文字。',
+    !!plan.skipped && plan.skipped + ' 张 SVG 保留了原文件字号。',
+    !!exceptions.length && '字号例外位于 ' + exceptions.slice(0, 3).map(row => row.location).join('、') +
+      (exceptions.length > 3 ? '等 ' + exceptions.length + ' 处' : '') + '，可在「SVG 文字」统一。',
+    !!plan.complex && '复杂 SVG 中的嵌入图或特殊变换需要手动核对。',
+    !!plan.adjusted && '已统一 ' + plan.adjusted + ' 张 SVG 的可编辑文字，请放大校对重叠和截断。',
+    !!review?.rows.length && '建议在「SVG 文字」复查 ' + review.rows.length + ' 张主图。' +
+      review.rows.slice(0, 3).map(r => r.name + ' ' + r.summary).join('、'),
+  ].filter(Boolean) : []
+
+  async function output(preview: boolean) {
+    if (!plan || !outputSettings || pending) return
+    const settings = { ...outputSettings, exportQuality: quality / 100 }
+    setError('')
+    setProgress(0)
+    const abort = new AbortController()
+    controller.current = abort
+    try {
+      let tiffPreview: Blob | undefined
+      let blob = proof?.blob
+      if (!blob) {
+        const encoded = await renderCanvas(plan, settings, abort.signal, setProgress,
+          preview ? png => { tiffPreview = png } : undefined)
+        blob = printing && settings.print ? await withDensity(encoded, settings.print.ppi) : encoded
+      }
+      abort.signal.throwIfAborted()
+      if (preview) {
+        setFull(false)
+        setProof({ url: URL.createObjectURL(tiffPreview ?? blob), blob })
+        return
+      }
+      if (!await saveDownload(blob, plan, format, abort.signal)) return
+      edit(d => changeSettings(d, settings))
+      close()
+      notify('已生成 ' + plan.width + ' × ' + plan.height + ' px 的 ' + formats[format].label + ' 图片')
+    } catch (e) {
+      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : '导出失败，请降低宽度重试')
+    } finally {
+      controller.current = null
+      setProgress(null)
+    }
+  }
+
+  // Start a direct proof only on entry. Returning to settings must not start another render.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!direct || opened.current) return
+    opened.current = true
+    void output(true)
+  }, [direct])
+
+  if (proof && plan) {
+    const back = () => setProof(undefined)
+    return <Dialog title="校对成图" close={direct ? close : back} busy={pending}>
+      <div className="proof-top flex items-center justify-between gap-2">
+        <span>{[plan.width + ' × ' + plan.height + ' px', formats[format].label, dimensions,
+          format === 'image/tiff' && '同画布无损预览'].filter(Boolean).join(' · ')}</span>
+        <div className="flex gap-1">
+          <button className="btn small" aria-pressed={!full} onClick={() => setFull(false)}>整图</button>
+          <button className="btn small" aria-pressed={full} onClick={() => setFull(true)}>100%</button>
+        </div>
+      </div>
+      <div className={'proof-stage ' + (full ? 'actual' : '')} ref={region} tabIndex={0}
+        onClick={e => {
+          const image = e.currentTarget.querySelector('img')!.getBoundingClientRect()
+          const x = (e.clientX - image.left) / image.width
+          const y = (e.clientY - image.top) / image.height
+          setFull(!full)
+          if (!full) requestAnimationFrame(() => {
+            const host = region.current
+            if (host) host.scrollTo(x * plan.width - host.clientWidth / 2, y * plan.height - host.clientHeight / 2)
+          })
+        }}>
+        <img src={proof.url} alt="导出图片预览" draggable={false}/>
+      </div>
+      <div className="proof-info">{full ? '滚动查看细节，点击返回整图。' : '点击要核对的位置，按原像素查看。'}
+        {score && <span>{score}</span>}
+        {fontSummary && <span>{fontSummary}</span>}</div>
+      {checks.length > 0 && <details className="proof-checks">
+        <summary>校对提示（{checks.length}）</summary>
+        {checks.map(line => <div key={String(line)}>{line}</div>)}
+      </details>}
+      {proofOnly && <p className="proof-limit">{proofOnly}</p>}
+      {error && <p role="alert" className="export-error">{error}</p>}
+      <div className="dialog-foot flex items-center justify-between gap-2">
+        <button className="btn" onClick={back} disabled={pending}><ArrowLeft/>返回设置</button>
+        <button className="btn primary" onClick={() => output(false)} disabled={pending}>
+          {pending ? <><LoaderCircle className="spin"/>正在保存…</> : <><Download/>下载图片</>}
+        </button>
+      </div>
+    </Dialog>
+  }
+
+  return <Dialog title="导出高清大图" close={close} busy={pending}>
+    <div className="export-summary flex items-center gap-3" aria-live="polite">
+      <Scan/>
+      <div>
+        <strong>{plan ? plan.width + ' × ' + plan.height + ' px' : '请调整导出尺寸'}</strong>
+        {plan && <div>宽高比 {(plan.width / plan.height).toFixed(2)}:1 · {!printing && fontSummary ? dimensions :
+          '按 ' + (printing ? density : 300) + ' ppi 约 ' + printSize(plan.width, plan.height, printing ? Number(density) : 300)}</div>}
+        {plan && fontSummary && <div>{fontSummary}{printing ? ' · 版宽 ' + basis + ' mm' : ''}</div>}
+        {score && <div data-journal-score="">{score}</div>}
+      </div>
+    </div>
+    <fieldset className="export-mode" aria-label="尺寸方式" disabled={pending}>
+      <button aria-pressed={!printing} onClick={() => { setMode('pixels'); setError('') }}>按像素</button>
+      <button aria-pressed={printing} onClick={() => { setMode('print'); setError('') }}>按版面</button>
+    </fieldset>
+    {printing ? <fieldset className="print-options" aria-label="版面尺寸" disabled={pending}>
+      <PrintField name="版面宽度" unit="mm" value={mm} min={10} max={1000} presets={[85, 90, 180]}
+        update={v => { setMm(v); setError('') }}/>
+      <PrintField name="分辨率" unit="ppi" value={density} min={1} max={MAX_PPI} presets={[300, 600]}
+        update={v => { setDensity(v); setError('') }}/>
+      <small>常用值可修改，请以目标期刊要求为准。</small>
+    </fieldset> : <fieldset className="export-options" disabled={pending}>
+      <legend>导出宽度 <span className="subtle">(px)</span></legend>
+      <div className="grid grid-cols-4 gap-2">
+        {widths.map(n => <button key={n} className="btn small" aria-pressed={!custom && Number(width) === n}
+          onClick={() => { setWidth(String(n)); setCustom(false); setError('') }}>{n}</button>)}
+        <button className="btn small" aria-pressed={custom} onClick={() => setCustom(true)}>自定义</button>
+      </div>
+      {custom && <label className="width-field flex items-center gap-2">
+        <input type="number" min={1} max={format === 'image/webp' ? MAX_WEBP_EDGE : MAX_EDGE}
+          step={1} value={width} aria-label="自定义宽度"
+          onChange={e => { setWidth(e.target.value); setError('') }} onFocus={e => e.target.select()}/>
+        px
+      </label>}
+    </fieldset>}
+    <fieldset className="export-options" disabled={pending}>
+      <legend>文件格式</legend>
+      <div className="grid grid-cols-4 gap-2 format-grid">
+        {mimeTypes.map(mime => <button className="btn small" key={mime} aria-pressed={mime === format}
+          onClick={() => { setFormat(mime); setError('') }}>{formats[mime].label}</button>)}
+      </div>
+    </fieldset>
+    {format === 'image/tiff' ? <p className="format-hint">TIFF 无损，8 位 RGB。校对使用同一画布的无损预览。</p>
+      : format === 'image/png' ? <p className="format-hint">PNG 无损编码，适合含文字、曲线或坐标轴的图片。</p>
+      : <Slider name="导出质量" min={10} max={100} value={quality} unit="%" disabled={pending} onChange={setQuality}/>}
+    {printing && <p className="print-note">{format === 'image/webp'
+      ? 'WebP 仅按目标分辨率计算像素，不写入分辨率信息。需要此信息时请选择 PNG 或 JPG。'
+      : '导出时将分辨率写入 ' + formats[format].label + ' 文件。'}</p>}
+    {checks.length > 0 && <div className="preflight flex items-start gap-2">
+      <CircleAlert/>
+      <div>{checks.map(line => <div key={String(line)}>{line}</div>)}</div>
+    </div>}
+    {(warning || error) && <p role="alert" className="export-error">{warning || error}</p>}
+    {proofOnly && <p className="proof-limit">{proofOnly}</p>}
+    <div className="dialog-foot flex justify-end gap-2.5">
+      {!pending && <button className="btn proof-open mr-auto" onClick={() => output(true)}
+        disabled={!plan}><Eye/>校对成图</button>}
+      <button className="btn" onClick={() => pending ? controller.current?.abort() : close()}>
+        {pending ? '停止导出' : '取消'}
+      </button>
+      <button className="btn primary" onClick={() => output(false)} disabled={pending || !plan}>
+        {pending ? <><LoaderCircle className="spin"/>{progress === plan?.draws.length ? '正在编码' :
+          progress + ' / ' + plan?.draws.length}</> : <><Download/>下载图片</>}
+      </button>
+    </div>
+  </Dialog>
+}

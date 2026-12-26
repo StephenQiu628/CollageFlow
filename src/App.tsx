@@ -7,6 +7,7 @@ import { computeLayout } from './engine/layout.ts'
 import { panels } from './engine/panels.ts'
 import { useEditor } from './state/editor.ts'
 import { useImport } from './hooks/useImport.ts'
+import { acceptedSources } from './storage/dropFiles.ts'
 import { storeAsset, useSession } from './storage/projectStore.ts'
 import { useKeys } from './hooks/useKeys.ts'
 import { TopBar } from './components/TopBar.tsx'
@@ -17,15 +18,17 @@ import { Inspector } from './components/Inspector.tsx'
 import { StatusBar } from './components/StatusBar.tsx'
 import { ExportDialog } from './components/ExportDialog.tsx'
 import { ProjectDialog } from './components/ProjectDialog.tsx'
+import { LibraryDialog } from './components/LibraryDialog.tsx'
 import { JournalDialog } from './components/JournalDialog.tsx'
 import { Dialog } from './components/Dialog.tsx'
 import { IconButton } from './components/Controls.tsx'
+import notices from '../THIRD_PARTY_NOTICES.txt?raw'
 
-type Modal = 'clear' | 'keys' | 'export' | 'proof' | 'project' | 'journal' | null
+type Modal = 'clear' | 'keys' | 'export' | 'proof' | 'project' | 'journal' | 'library' | null
 
 function App() {
   const { doc, assets, initial, edit, select } = useEditor()
-  const { status, notice } = useSession()
+  const { status, notice, library } = useSession()
   const [modal, setModal] = useState<Modal>(null)
   const [project, setProject] = useState<File>()
   const projectInput = useRef<HTMLInputElement>(null)
@@ -157,7 +160,7 @@ function App() {
     finally { setDemoBusy(false) }
   }
   return <div className="app flex h-dvh flex-col">
-    <input hidden type="file" multiple accept="image/*,.svg" ref={imp.input}
+    <input hidden type="file" multiple accept={acceptedSources} ref={imp.input}
       aria-label="选择图片" onChange={e => imp.pick(e.currentTarget)}/>
     <input hidden type="file" multiple {...{ webkitdirectory: '', directory: '' }} ref={imp.folderInput}
       aria-label="选择图片文件夹" onChange={e => imp.pick(e.currentTarget)}/>
@@ -175,7 +178,8 @@ function App() {
     <DragLayer locate={locate} mark={mark} toggle={active => { setDragging(active); if (active) dismiss() }}>
       <div className="body-row relative flex min-h-0 flex-1">
         {drawer && <button className="drawer-shade absolute inset-0" aria-label="关闭侧栏" onClick={dismiss}/>}
-        <AssetPool collapsed={collapsed} drawer={drawer === 'left'} toggle={togglePool} dismiss={dismiss}
+        <AssetPool key={library.current.id} collapsed={collapsed} drawer={drawer === 'left'} toggle={togglePool} dismiss={dismiss}
+          library={() => open('library')}
           saveCopy={() => open('project')} openFile={() => projectInput.current?.click()}
           upload={() => imp.upload()} folder={imp.folder} busy={busy} fileOver={imp.fileOver && !slot} clear={() => open('clear')}/>
         <CanvasWorkspace stageRef={stageRef} canvasRef={paperRef} upload={imp.upload}
@@ -184,9 +188,10 @@ function App() {
           zoomKey={manualZoom} onExample={example} busy={busy}/>
         <Inspector drawer={drawer === 'right'} dismiss={dismiss} busy={busy}
           onJournal={() => open('journal')}
-          replacePhoto={imp.replacePhoto} addToTile={imp.addToTile}/>
+          replacePhoto={imp.replacePhoto} addToTile={imp.addToTile} reviseSource={imp.reviseSource}/>
       </div>
     </DragLayer>
+    {imp.dialog}
     <StatusBar layout={reference} status={status} progress={imp.progress} help={() => open('keys')}
       onJournal={() => open('journal')} paused={!!modal || busy || dragging}/>
     {notice && <div className="notice" role="alert">{notice}
@@ -200,6 +205,11 @@ function App() {
       setZoom(null)
       close()
       notify(text)
+    }}/>}
+    {modal === 'library' && <LibraryDialog close={close} done={message => {
+      setZoom(null)
+      close()
+      notify(message)
     }}/>}
     {modal === 'project' && <ProjectDialog file={project} close={close} done={(message, loaded) => {
       if (loaded) setZoom(null)
@@ -237,6 +247,10 @@ function App() {
           ['取消绘制或拖动', 'Esc'],
         ].map(([action, keys]) => <div key={action}><dt>{action}</dt><dd>{keys}</dd></div>)}
       </dl>
+      <details className="mt-4 text-xs">
+        <summary className="cursor-pointer">第三方组件与字体许可</summary>
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all select-text" tabIndex={0}>{notices}</pre>
+      </details>
     </Dialog>}
   </div>
 }

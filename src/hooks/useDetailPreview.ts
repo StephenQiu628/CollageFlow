@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import type { Inset, PhotoAsset, PhotoTile } from '../types/collage.ts'
-import { originalBlob } from '../storage/assetStore.ts'
+import { displayBlob } from '../storage/assetStore.ts'
 import { useEditor } from '../state/editor.ts'
 import { svgMime, svgPlacement, svgStyle } from '../engine/svgText.ts'
 
@@ -34,9 +34,10 @@ export function usePhotoPreview(asset: PhotoAsset, active: boolean, displayWidth
   useEffect(() => {
     if (!enabled) { setDetail(undefined); return }
     let alive = true
+    const abort = new AbortController()
     const update = async () => {
       try {
-        const original = await originalBlob(asset.id)
+        const original = await displayBlob(asset, 2400, abort.signal)
         if (!alive) return
         const blob = svg ? await svgPlacement(original, asset, font && fontPx ? { font, fontPx, mode, spacing, adjust, textZoom } : undefined) : original
         if (alive) setDetail({ id: asset.id, blob })
@@ -45,7 +46,7 @@ export function usePhotoPreview(asset: PhotoAsset, active: boolean, displayWidth
       }
     }
     const timer = window.setTimeout(update, svg && useEditor.getState().initial ? 70 : 0)
-    return () => { alive = false; clearTimeout(timer) }
+    return () => { alive = false; abort.abort(); clearTimeout(timer) }
   }, [enabled, asset, svg, fontPx, font, mode, spacing, adjust, textZoom])
   const url = useImageUrl(enabled && detail?.id === asset.id ? detail.blob : undefined)
   return url ?? asset.thumbUrl

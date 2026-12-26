@@ -6,7 +6,7 @@ import { changeSettings, changeTile, findTile, originalAspect, removeTile, reset
 import { isCropped } from '../engine/layout.ts'
 import { rotateCrop } from '../engine/cropMath.ts'
 import { useEditor } from '../state/editor.ts'
-import { defaultSettings, type PhotoTile, type Settings } from '../types/collage.ts'
+import { assetCaption, assetDimensions, defaultSettings, type PhotoTile, type Settings } from '../types/collage.ts'
 import { IconButton, Slider } from './Controls.tsx'
 import { useLayoutEffect, useRef } from 'react'
 import { arrangeGrid } from '../engine/grid.ts'
@@ -20,7 +20,7 @@ import { NumberSettings, SvgSettings, WidthControl } from './PaperSettings.tsx'
 import { ReplacePhoto } from './ReplacePhoto.tsx'
 import { InsetSettings } from './Insets.tsx'
 import { SplitSettings } from './SplitSettings.tsx'
-import type { AddToTile, ReplaceImage } from '../hooks/useImport.ts'
+import type { AddToTile, ReplaceImage, ReviseSource } from '../hooks/useImport.ts'
 import './paper.css'
 
 const backgrounds = [
@@ -28,9 +28,11 @@ const backgrounds = [
 ]
 const presets = [['原图', 0], ['1:1', 1], ['3:4', 3/4], ['4:3', 4/3], ['4:5', 4/5], ['16:9', 16/9]] as const
 
-interface PhotoTools { busy: boolean; replacePhoto: ReplaceImage; addToTile: AddToTile }
+interface PhotoTools {
+  busy: boolean; replacePhoto: ReplaceImage; addToTile: AddToTile; reviseSource: ReviseSource
+}
 
-function TileSettings({ tile, replacePhoto, addToTile, busy }: { tile: PhotoTile } & PhotoTools) {
+function TileSettings({ tile, replacePhoto, addToTile, busy, reviseSource }: { tile: PhotoTile } & PhotoTools) {
   const { edit, select, assets, cropping } = useEditor()
   const asset = assets[tile.assetId]
   const set = (patch: Partial<PhotoTile>) => edit(doc => changeTile(doc, tile.id, patch))
@@ -44,16 +46,22 @@ function TileSettings({ tile, replacePhoto, addToTile, busy }: { tile: PhotoTile
         <img src={asset.thumbUrl} alt="" draggable={false}/>
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium" title={asset.name}>{asset.name}</p>
-          <p className="subtle text-xs">{asset.naturalWidth} × {asset.naturalHeight} px</p>
+          <p className="subtle text-xs">{assetDimensions(asset)}</p>
+          {(asset.pdf || asset.tiff) && <p className="subtle text-xs">{assetCaption(asset)}
+            {asset.tiff && ' · ' + asset.tiff.black + '–' + asset.tiff.white}</p>}
         </div>
       </div>
+      {(asset.tiff || (asset.pdf && asset.pdf.count > 1)) &&
+        <button className="btn small w-full mb-2" disabled={busy} onClick={() => reviseSource(tile)}>
+          <SlidersHorizontal/>{asset.tiff ? '调整 TIFF 显示' : '更换 PDF 页面'}
+        </button>}
       <ReplacePhoto tile={tile} replacePhoto={replacePhoto} busy={busy}/>
       {!!tile.annotations?.length && <p className="setting-hint mt-2">
         {tile.annotations.length} 处标注随图框移动。旋转或裁切后请复查指向。
         {tile.annotations.some(m => m.calibration) && '换图后需重新标定。'}
       </p>}
       <SplitSettings tile={tile} addToTile={addToTile} busy={busy}/>
-      <InsetSettings tile={tile} addToTile={addToTile} busy={busy}/>
+      <InsetSettings tile={tile} addToTile={addToTile} busy={busy} reviseSource={reviseSource}/>
       <div className="flex items-center justify-between">
         <span>图框比例</span>
         {isCropped(tile, asset) && <span className="crop-note">已裁切</span>}

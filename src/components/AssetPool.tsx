@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { useDraggable } from '@dnd-kit/core'
 import {
   Check, CirclePlus, FolderOpen, FolderInput, ImagePlus, Images, PanelLeftClose, PanelLeftOpen,
-  Plus, Save, Trash2, UploadCloud, X,
+  Plus, Save, Trash2, UploadCloud, X, Folders, ChevronDown,
 } from 'lucide-react'
 import type { PhotoAsset } from '../types/collage.ts'
-import { newTile } from '../types/collage.ts'
+import { assetCaption, assetDimensions, assetName, newTile } from '../types/collage.ts'
 import { distribute, usage } from '../engine/document.ts'
 import { useEditor } from '../state/editor.ts'
+import { useSession } from '../storage/projectStore.ts'
 import { IconButton } from './Controls.tsx'
 
 function Asset({ asset, count, close }: { asset: PhotoAsset; count: number; close: () => void }) {
@@ -22,11 +23,12 @@ function Asset({ asset, count, close }: { asset: PhotoAsset; count: number; clos
     select(tile.id)
     close()
   }
-  const size = asset.naturalWidth + ' × ' + asset.naturalHeight
+  const title = [asset.name, assetCaption(asset), assetDimensions(asset)].filter(Boolean).join(' · ')
+  const name = assetName(asset)
   return <li className={'asset-entry' + (isDragging ? ' dragging' : '')}>
     <div className="asset-frame">
       <button className="asset-drag" ref={setNodeRef} {...attributes} {...listeners}
-        aria-label={asset.name + '，拖动或双击添加'} title={asset.name + ' · ' + size + ' px'}
+        aria-label={name + '，拖动或双击添加'} title={title}
         onDoubleClick={add} onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add() }
         }}>
@@ -35,13 +37,13 @@ function Asset({ asset, count, close }: { asset: PhotoAsset; count: number; clos
       {count > 0 && <span className="used-count" aria-label={'已使用 ' + count + ' 次'}>
         <Check size={11} strokeWidth={3}/>{count}
       </span>}
-      {!count && <IconButton className="forget-asset" label={'移除素材 ' + asset.name}
+      {!count && <IconButton className="forget-asset" label={'移除素材 ' + name}
         onClick={() => edit(doc => ({ ...doc, poolAssetIds: doc.poolAssetIds.filter(id => id !== asset.id) }))}>
         <X/>
       </IconButton>}
-      <IconButton className="quick-add" label={(rows ? '追加到行末 · ' : '追加到最短栏 · ') + asset.name} onClick={add}><Plus/></IconButton>
+      <IconButton className="quick-add" label={(rows ? '追加到行末 · ' : '追加到最短栏 · ') + name} onClick={add}><Plus/></IconButton>
     </div>
-    <div className="asset-name" title={asset.name}>{asset.name}</div>
+    <div className="asset-name" title={title}>{name}</div>
   </li>
 }
 
@@ -57,9 +59,11 @@ interface Props {
   clear: () => void
   saveCopy: () => void
   openFile: () => void
+  library: () => void
 }
-export function AssetPool({ collapsed, drawer, toggle, dismiss, upload, folder, busy, fileOver, clear, saveCopy, openFile }: Props) {
+export function AssetPool({ collapsed, drawer, toggle, dismiss, upload, folder, busy, fileOver, clear, saveCopy, openFile, library }: Props) {
   const [unused, setUnused] = useState(false)
+  const name = useSession(s => s.status === 'memory' || s.status === 'conflict' ? '临时工程' : s.library.current.name)
   const { doc, assets } = useEditor()
   const counts = usage(doc)
   const ids = doc.poolAssetIds.filter(id => !unused || !counts[id])
@@ -67,6 +71,7 @@ export function AssetPool({ collapsed, drawer, toggle, dismiss, upload, folder, 
     aria-label="素材池" data-pool="">
     <div className="fold-tools">
       <IconButton label="展开素材池" onClick={toggle}><PanelLeftOpen/></IconButton>
+      <IconButton label="本机工程" onClick={library} disabled={busy}><Folders/></IconButton>
       <IconButton label="导入图片" onClick={upload} disabled={busy}><ImagePlus/></IconButton>
       <IconButton label="打开工程" onClick={openFile} disabled={busy}><FolderInput/></IconButton>
       <IconButton label="保存副本" onClick={saveCopy} disabled={busy}><Save/></IconButton>
@@ -76,11 +81,15 @@ export function AssetPool({ collapsed, drawer, toggle, dismiss, upload, folder, 
         <h2 className="flex items-center gap-2"><Images/>素材池<span className="asset-count">{doc.poolAssetIds.length}</span></h2>
         <IconButton label="收起素材池" onClick={toggle}><PanelLeftClose/></IconButton>
       </div>
+      <button className="library-launch" disabled={busy} onClick={library} aria-label="本机工程"
+        aria-haspopup="dialog" title={name + ' · 管理本机工程与样式模板'}>
+        <Folders/><strong className="truncate">{name}</strong><span>本机工程</span><ChevronDown/>
+      </button>
       <div className="pool-import">
         <button className={'upload-area ' + (fileOver ? 'file-over' : '')} disabled={busy} onClick={upload}>
           <UploadCloud className="upload-icon" strokeWidth={1.7}/>
           <span className="import-name">{busy ? '正在导入…' : '导入图片'}</span>
-          <span className="subtle">PNG、JPEG、WebP、SVG</span>
+          <span className="subtle">PDF · SVG · TIFF · PNG · JPG</span>
           <span className="subtle">拖入图片或文件夹</span>
         </button>
         <div className="pool-extras flex items-center justify-between gap-1">

@@ -5,6 +5,9 @@ import { changeSettings } from '../engine/document.ts'
 import { exportPlan, formats, MAX_EDGE, MAX_WEBP_EDGE } from '../engine/exportPlan.ts'
 import { downloadBlob, renderCanvas, saveDownload } from '../engine/exportCanvas.ts'
 import { renderSvg } from '../engine/exportSvg.ts'
+import { renderPdf } from '../engine/exportPdf.ts'
+import { pdfMime, renderPdfPage } from '../engine/pdfImport.ts'
+import { toBlob } from '../storage/assetStore.ts'
 import { DEFAULT_PRINT, MAX_PPI, tiffPpi, toPixels, withDensity } from '../engine/print.ts'
 import { Slider } from './Controls.tsx'
 import { useSvgReview } from '../hooks/useSvgReview.ts'
@@ -49,9 +52,9 @@ export function ExportDialog({ close, notify, direct }: Props) {
   const { doc, assets, edit } = useEditor()
   const print = doc.settings.print ?? DEFAULT_PRINT
   const [mode, setMode] = useState<'pixels' | 'print'>(doc.settings.exportMode ?? (doc.settings.print ? 'print' : 'pixels'))
-  // SVG uses a physical viewport. It doesn't change the project's last raster preset.
-  const [vector, setVector] = useState(false)
-  const printing = vector || mode === 'print'
+  // Physical vector output leaves the project's last raster preset intact.
+  const [vector, setVector] = useState<'SVG' | 'PDF' | null>(null)
+  const printing = !!vector || mode === 'print'
   const [mm, setMm] = useState(String(print.widthMm))
   const [density, setDensity] = useState(String(print.ppi))
   const [width, setWidth] = useState(String(doc.settings.exportWidth))
@@ -87,7 +90,8 @@ export function ExportDialog({ close, notify, direct }: Props) {
       if (printing && (settings.print?.widthMm !== widthMm || settings.print.ppi !== ppi)) {
         settings.print = { widthMm, ppi }
       }
-      const plan = exportPlan({ ...doc, settings }, assets, target, vector ? 'image/svg+xml' : format)
+      const plan = exportPlan({ ...doc, settings }, assets, target,
+        vector === 'PDF' ? pdfMime : vector ? 'image/svg+xml' : format)
       return { plan, outputSettings: settings }
     } catch (e) {
       return { warning: e instanceof Error ? e.message : '无法计算导出尺寸' }
@@ -122,8 +126,14 @@ export function ExportDialog({ close, notify, direct }: Props) {
     m.color.toLowerCase() === '#ffffff' && m.fill === 'white').length
   const exceptions = useMemo(() => svgExceptions(doc, assets), [doc, assets])
   const zoomed = exceptions.some(row => row.inset && !row.inset.assetId)
+  const sources = plan?.draws.flatMap(item => [item.asset, ...item.insets.map(g => g.asset)]) ?? []
+  const pdfIn = sources.some(a => a.pdf)
+  const tiff16 = sources.some(a => a.tiff?.bits === 16)
 
   const checks = plan ? [
+    pdfIn && (vector === 'SVG' ? 'SVG 中的 PDF 页面转为 600 ppi 位图。要保留原页矢量，请选 PDF。'
+      : '请核对 PDF 原页的字号与内嵌位图，原文件的批注和交互表单不导入。'),
+    tiff16 && '16 位 TIFF 按所选黑白点映射为 8 位显示，完整原件保留在工程内。',
     !!insetCount && journal?.id === 'apaccd' && 'ACS Polymers Au 建议避免嵌入小图，可改为并排子图。',
     !!draftNotes && draftNotes + ' 处标注可能仍是占位文字，请核对内容。',
     plan.annotations.some(m => m.overInset) ? '显微标尺与小图重叠。标尺只对应主图，请先拖回主图。'
@@ -158,26 +168,34 @@ export function ExportDialog({ close, notify, direct }: Props) {
     const abort = new AbortController()
     controller.current = abort
     try {
-      let tiffPreview: Blob | undefined
+      let previewImage: Blob | undefined
       let blob = proof?.blob
-      if (!blob && vector) blob = await renderSvg(plan, settings, abort.signal, setProgress)
+      if (!blob && vector) blob = await (vector === 'PDF' ? renderPdf : renderSvg)(plan, settings, abort.signal, setProgress)
       if (!blob) {
         const encoded = await renderCanvas(plan, settings, abort.signal, setProgress,
-          preview ? png => { tiffPreview = png } : undefined, { gray, uncompressed })
+          preview ? png => { previewImage = png } : undefined, { gray, uncompressed })
         blob = printing && settings.print ? await withDensity(encoded, settings.print.ppi) : encoded
       }
       abort.signal.throwIfAborted()
       if (preview) {
+        if (vector === 'PDF') {
+          // Proof the actual bytes that will be saved. Do not substitute an
+          // editor capture if a font, clip or vector conversion is incorrect.
+          const canvas = await renderPdfPage(blob, 1, 3200, abort.signal)
+          try { previewImage = await toBlob(canvas, 'image/png') }
+          finally { canvas.width = canvas.height = 0 }
+        }
+        abort.signal.throwIfAborted()
         setFull(false)
-        setProof({ url: URL.createObjectURL(tiffPreview ?? blob), blob })
+        setProof({ url: URL.createObjectURL(previewImage ?? blob), blob })
         return
       }
       if (vector) {
-        const name = 'CollageFlow-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '.svg'
+        const name = 'CollageFlow-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '.' + vector.toLowerCase()
         if (!await downloadBlob(blob, name, abort.signal)) return
         if (basis !== print.widthMm) edit(d => changeSettings(d, { print: { ...print, widthMm: basis } }))
         close()
-        notify('已生成 ' + dimensions + ' 的 SVG 组图')
+        notify('已生成 ' + dimensions + ' 的 ' + vector + ' 组图')
         return
       }
       if (!await saveDownload(blob, plan, format, abort.signal)) return
@@ -204,12 +222,12 @@ export function ExportDialog({ close, notify, direct }: Props) {
     const back = () => setProof(undefined)
     return <Dialog title="校对成图" close={direct ? close : back} busy={pending}>
       <div className="proof-top flex items-center justify-between gap-2">
-        <span>{vector ? 'SVG · ' + dimensions : [plan.width + ' × ' + plan.height + ' px', formats[format].label, dimensions,
+        <span>{vector ? vector + ' · ' + dimensions : [plan.width + ' × ' + plan.height + ' px', formats[format].label, dimensions,
           format === 'image/tiff' && gray && '8 位灰度',
           format === 'image/tiff' && '同画布无损预览'].filter(Boolean).join(' · ')}</span>
         <div className="flex gap-1">
           <button className="btn small" aria-pressed={!full} onClick={() => setFull(false)}>整图</button>
-          <button className="btn small" aria-pressed={full} onClick={() => setFull(true)}>100%</button>
+          <button className="btn small" aria-pressed={full} onClick={() => setFull(true)}>{vector === 'PDF' ? '放大' : '100%'}</button>
         </div>
       </div>
       <div className={'proof-stage ' + (full ? 'actual' : '')} ref={region} tabIndex={0}
@@ -240,10 +258,11 @@ export function ExportDialog({ close, notify, direct }: Props) {
           setFull(!full)
           if (!full) requestAnimationFrame(() => {
             const host = region.current
-            if (host) host.scrollTo(x * plan.width - host.clientWidth / 2, y * plan.height - host.clientHeight / 2)
+            const img = host?.querySelector('img')
+            if (host && img) host.scrollTo(x * img.width - host.clientWidth / 2, y * img.height - host.clientHeight / 2)
           })
         }}>
-        <img src={proof.url} alt="导出图片预览" draggable={false} style={vector && full ? { width: plan.width } : undefined}/>
+        <img src={proof.url} alt="导出图片预览" draggable={false} style={vector === 'SVG' && full ? { width: plan.width } : undefined}/>
       </div>
       <div className="proof-info">{full ? '拖动或滚动查看细节，点击返回整图。' : vector ? '点击放大检查矢量文字和线条。' : '点击要核对的位置，按原像素查看。'}
         {score && <span>{score}</span>}
@@ -267,7 +286,7 @@ export function ExportDialog({ close, notify, direct }: Props) {
     <div className="export-summary flex items-center gap-3" aria-live="polite">
       <Scan/>
       <div>
-        <strong>{plan ? vector ? 'SVG · ' + dimensions : plan.width + ' × ' + plan.height + ' px' : '请调整导出尺寸'}</strong>
+        <strong>{plan ? vector ? vector + ' · ' + dimensions : plan.width + ' × ' + plan.height + ' px' : '请调整导出尺寸'}</strong>
         {plan && !vector && <div>宽高比 {(plan.width / plan.height).toFixed(2)}:1 · {!printing && dimensions ? dimensions :
           '按 ' + (printing ? density : 300) + ' ppi 约 ' + printSize(plan.width, plan.height, printing ? Number(density) : 300)}</div>}
         {plan && fontSummary && <div>{fontSummary}{printing ? ' · 版宽 ' + basis + ' mm' : ''}</div>}
@@ -300,13 +319,15 @@ export function ExportDialog({ close, notify, direct }: Props) {
     </fieldset>}
     <fieldset className="export-options" disabled={pending}>
       <legend>文件格式</legend>
-      <div className="grid grid-cols-5 gap-1 format-grid">
+      <div className="grid grid-cols-6 gap-1 format-grid">
         {mimeTypes.map(mime => <button className="btn small" key={mime} aria-pressed={!vector && mime === format}
-          onClick={() => { setVector(false); setFormat(mime); setError('') }}>{formats[mime].label}</button>)}
-        <button className="btn small" aria-pressed={vector} onClick={() => { setVector(true); setError('') }}>SVG</button>
+          onClick={() => { setVector(null); setFormat(mime); setError('') }}>{formats[mime].label}</button>)}
+        {(['SVG', 'PDF'] as const).map(type => <button key={type} className="btn small" aria-pressed={vector === type}
+          onClick={() => { setVector(type); setError('') }}>{type}</button>)}
       </div>
     </fieldset>
-    {vector ? <p className="format-hint">保留支持的 SVG 图形、文字、编号和标注。位图嵌入原文件，可能包含裁切区外内容及元数据。分享前请核对隐私、字体及期刊格式要求。</p>
+    {vector === 'PDF' ? <p className="format-hint">保留 PDF 原页和支持的 SVG 矢量内容，照片以原像素嵌入。编号和标注使用内置字体。可能保留裁切区外内容及共享资源，分享前请检查隐私。</p>
+      : vector ? <p className="format-hint">保留支持的 SVG 图形、文字、编号和标注。位图可能包含裁切区外内容及元数据。分享前请核对隐私、字体及期刊格式要求。</p>
       : format === 'image/tiff' ? <fieldset className="tiff-settings" disabled={pending}>
         <select aria-label="TIFF 色彩模式" className="paper-field" value={gray ? 'gray' : 'rgb'} onChange={e => setGray(e.target.value === 'gray')}>
           <option value="rgb">RGB 彩色</option><option value="gray">8 位灰度</option>

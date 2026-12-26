@@ -1,7 +1,9 @@
 import type { Inset, PhotoAsset, PhotoTile, Settings } from '../types/collage.ts'
-import { decodeSource, originalBlob, toBlob } from '../storage/assetStore.ts'
+import { decodeSource, displayBlob, originalBlob, toBlob } from '../storage/assetStore.ts'
 import { formats, type ExportPlan } from './exportPlan.ts'
-import { drawInsetBorder, drawInsetGuide } from './insets.ts'
+import { drawInsetBorder, drawInsetGuide, type InsetBox, type InsetGeometry } from './insets.ts'
+import { renderPdfPage } from './pdfImport.ts'
+import { pdfViewport } from './pdfGeometry.ts'
 import { paintLabel } from './labels.ts'
 import { svgMime, svgPlacement, svgStyle } from './svgText.ts'
 import { encodeTiff, type TiffOptions } from './tiff.ts'
@@ -10,7 +12,7 @@ import { paintAnnotation } from './annotationInk.ts'
 import { desktopInvoke, nativeSave } from '../storage/nativeSave.ts'
 
 async function placedSource(asset: PhotoAsset, displayWidth: number, tile: PhotoTile, settings: Settings, signal: AbortSignal, inset?: Inset) {
-  const blob = await originalBlob(asset.id)
+  const blob = await displayBlob(asset, undefined, signal)
   signal.throwIfAborted()
   const input = asset.mimeType === svgMime
     ? await svgPlacement(blob, asset, svgStyle(asset, tile, displayWidth, settings, inset)) : blob
@@ -23,7 +25,28 @@ async function placedSource(asset: PhotoAsset, displayWidth: number, tile: Photo
   return src
 }
 
-async function drawTile(ctx: CanvasRenderingContext2D, item: ExportPlan['draws'][number], image: CanvasImageSource,
+async function drawPlacement(ctx: CanvasRenderingContext2D, asset: PhotoAsset, draw: InsetGeometry['draw'],
+  rotation: InsetGeometry['rotation'], box: InsetBox, signal: AbortSignal, image?: CanvasImageSource) {
+  const { imageWidth: w, imageHeight: h } = draw
+  ctx.save()
+  try {
+    ctx.translate(draw.centerX, draw.centerY)
+    ctx.rotate(rotation * Math.PI / 180)
+    if (asset.pdf) {
+      const clip = pdfViewport(draw, rotation, box)
+      const detail = await renderPdfPage(await originalBlob(asset.id), asset.pdf.page, Math.max(w, h), signal, clip)
+      try {
+        signal.throwIfAborted()
+        ctx.drawImage(detail, clip.x - w/2, clip.y - h/2)
+      } finally { detail.width = detail.height = 0 }
+    } else if (image) ctx.drawImage(image, -w/2, -h/2, w, h)
+    else throw new Error('无法读取原图 ' + asset.name)
+  } finally {
+    ctx.restore()
+  }
+}
+
+async function drawTile(ctx: CanvasRenderingContext2D, item: ExportPlan['draws'][number], image: CanvasImageSource | undefined,
   settings: Settings, signal: AbortSignal) {
   const { rect, draw, tile, ideal } = item
   ctx.save()
@@ -39,15 +62,11 @@ async function drawTile(ctx: CanvasRenderingContext2D, item: ExportPlan['draws']
   // Quantise only the final frame. Recomputing cover after rounding its height
   // could cut off the ends of a very wide chart or a thin scale bar.
   ctx.scale(rect.width / ideal.width, rect.height / ideal.height)
-  ctx.save()
-  ctx.translate(draw.centerX, draw.centerY)
-  ctx.rotate(tile.crop.rotation * Math.PI / 180)
-  ctx.drawImage(image, -draw.imageWidth / 2, -draw.imageHeight / 2, draw.imageWidth, draw.imageHeight)
-  ctx.restore()
+  await drawPlacement(ctx, item.asset, draw, tile.crop.rotation, { ...ideal, x: 0, y: 0 }, signal, image)
   for (const g of item.insets) {
     signal.throwIfAborted()
     const ownProof = g.inset.assetId || (svgStyle(g.asset, tile, g.displayWidth, settings, g.inset)?.textZoom ?? 1) > 1
-    const proof = ownProof ? await placedSource(g.asset, g.displayWidth, tile, settings, signal, g.inset) : null
+    const proof = ownProof && !g.asset.pdf ? await placedSource(g.asset, g.displayWidth, tile, settings, signal, g.inset) : null
     try {
       signal.throwIfAborted()
       drawInsetGuide(ctx, g)
@@ -55,10 +74,7 @@ async function drawTile(ctx: CanvasRenderingContext2D, item: ExportPlan['draws']
       ctx.beginPath()
       ctx.rect(g.box.x, g.box.y, g.box.width, g.box.height)
       ctx.clip()
-      ctx.translate(g.draw.centerX, g.draw.centerY)
-      ctx.rotate(g.rotation * Math.PI / 180)
-      const { imageWidth: w, imageHeight: h } = g.draw
-      ctx.drawImage(proof?.image ?? image, -w / 2, -h / 2, w, h)
+      await drawPlacement(ctx, g.asset, g.draw, g.rotation, g.box, signal, proof?.image ?? image)
       ctx.restore()
       drawInsetBorder(ctx, g)
     } finally {
@@ -92,12 +108,12 @@ export async function renderCanvas(
     ctx.imageSmoothingQuality = 'high'
     for (const [index, item] of plan.draws.entries()) {
       signal.throwIfAborted()
-      const src = await placedSource(item.asset, item.displayWidth, item.tile, settings, signal)
+      const src = item.asset.pdf ? null : await placedSource(item.asset, item.displayWidth, item.tile, settings, signal)
       try {
         signal.throwIfAborted()
-        await drawTile(ctx, item, src.image, settings, signal)
+        await drawTile(ctx, item, src?.image, settings, signal)
       } finally {
-        src.close()
+        src?.close()
       }
       progress(index + 1)
     }

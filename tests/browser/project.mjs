@@ -91,12 +91,42 @@ try {
   assert.deepEqual(reduced.files.map(f=>f.name),['图表.svg','A.png','B.png'])
   assert.deepEqual(await record(),before)
   await load(small)
+  // Throw halfway through the same transaction that switches the workspace.
+  // The active document, index, previews and originals must all roll back.
+  const priorIndex=await record('library:1')
+  await page.evaluate(()=>{
+    const add=IDBObjectStore.prototype.add
+    IDBObjectStore.prototype.add=function(value,key){
+      if (this.name==='workspace' && key.startsWith('asset:')) {
+        IDBObjectStore.prototype.add=add
+        window.interruptedId=key.slice(6)
+        throw new DOMException('test quota','QuotaExceededError')
+      }
+      return add.call(this,value,key)
+    }
+  })
+  await click('打开此工程')
+  await el('dialog [role="alert"]').waitFor()
+  assert.deepEqual(await record(),before)
+  assert.deepEqual(await record('library:1'),priorIndex)
+  assert.equal(await page.evaluate(async()=>{
+    const db=await new Promise(resolve=>{
+      const req=indexedDB.open('CollageFlow')
+      req.onsuccess=()=>resolve(req.result)
+    })
+    const count=db.transaction('workspace').objectStore('workspace').count('original:'+window.interruptedId)
+    return new Promise(resolve=>{ count.onsuccess=()=>{ db.close(); resolve(count.result) } })
+  }),0)
   await click('打开此工程')
   await el('dialog').waitFor({state:'hidden'})
   assert.equal((await record()).poolAssetIds.length,3)
+  const library=await record('library:1')
+  assert.equal(library.current.name,'Figure-3')
+  assert.deepEqual(await record('archive:'+library.recent[0].id),before)
   assert.ok((await imageBytes()).equals(beforeImage))
   await undo()
   assert.deepEqual(await record(), before)
+  assert.ok(await el('.history-group button').first().isDisabled())
   console.log('PASS · optional used-only backup keeps both split partners and the independent inset, omits old revisions, reopens identically')
   await click('清空工程')
   await el('dialog .destructive').click()
@@ -120,6 +150,9 @@ try {
   await click('打开此工程')
   await tile(0,1).waitFor()
   const restored = await record()
+  const imports=await record('library:1')
+  assert.equal(imports.current.name,'Figure-3 2')
+  assert.deepEqual(await record('archive:'+imports.recent[0].id),other)
   assert.deepEqual(await counts(),[2,0])
   assert.equal(restored.poolAssetIds.length,4)
   assert.ok(restored.poolAssetIds.every(id => !before.poolAssetIds.includes(id)))
@@ -136,6 +169,8 @@ try {
   await reload()
   assert.deepEqual(await record(),restored)
   assert.equal(await el('[data-label]').count(),2)
+  assert.deepEqual(await record('archive:'+imports.recent[0].id),other)
+  assert.deepEqual(await record('archive:'+library.recent[0].id),before)
   assert.equal(await el('[data-inset]').count(),2)
   assert.equal(await el('[data-annotation]').count(),2)
   assert.deepEqual(restored.annotations,before.annotations)

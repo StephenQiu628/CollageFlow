@@ -1,6 +1,9 @@
 .modal:has(.format-grid) { width: min(442px, calc(100vw - 32px)) }
 .modal .export-summary { font-variant-numeric: tabular-nums; line-height: 1.55 }
 .modal .format-grid .btn { min-width: 0; padding-inline: 2px }
+@media (max-width: 405px) {
+  .modal .format-grid { grid-template-columns: repeat(3,minmax(0,1fr)) }
+}
 .export-mode {
   display: grid;
   grid-template-columns: 1fr 1fr;

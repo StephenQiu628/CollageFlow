@@ -1,0 +1,41 @@
+.modal:has(.tiff-import) { width: min(870px, calc(100vw - 32px)) }
+.tiff-source { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 12px; color: var(--muted) }
+.tiff-source > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.tiff-import select, .tiff-level input[type=number] {
+  border: 1px solid #cdd6e4; border-radius: 7px; color: var(--ink); background: white; height: 32px; padding: 0 7px;
+}
+.tiff-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(256px, 38%); gap: 24px }
+.tiff-workspace fieldset, .tiff-preview { min-width: 0 }
+.tiff-preview { display: flex; flex-direction: column; gap: 9px; color: var(--muted) }
+.tiff-stage {
+  display: flex; align-items: center; justify-content: center; flex: auto; height: clamp(250px, 39dvh, 450px);
+  background: #e9edf3; border-radius: 8px; overflow: hidden;
+}
+.tiff-stage canvas { width: 100%; height: 100%; object-fit: contain }
+.tiff-hist svg { display: block; color: #526d96; background: #f4f7fc; width: 100%; height: 70px; margin: 6px 0; border-radius: 4px }
+.tiff-limits { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px }
+.tiff-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 }
+.tiff-presets:has(.tiff-reuse) { grid-template-columns: 1fr 1fr minmax(96px, 1.35fr); gap: 6px }
+.tiff-presets:has(.tiff-reuse) .btn { min-width: 0; padding-inline: 3px; height: 40px }
+.tiff-presets .tiff-reuse { color: var(--blue-dark); flex-direction: column; gap: 1px; line-height: 1.2 }
+.tiff-reuse span { font-size: 12px }
+.tiff-level { display: grid; grid-template-columns: auto minmax(0, 1fr) 78px; gap: 10px; align-items: center; margin-top: 8px }
+.tiff-level input[type=range] { width: 100%; accent-color: var(--blue) }
+.tiff-level input[aria-invalid=true] { border-color: var(--danger) }
+.tiff-import p { font-size: 12px; margin-top: 8px; line-height: 1.65 }
+.tiff-import p.tiff-mapping { font-weight: 600; color: var(--blue-dark); font-size: 13px }
+.tiff-import p.tiff-notice { margin: 0 0 14px; color: var(--blue-dark) }
+.tiff-import .tiff-warning { color: var(--danger); font-size: 12px }
+@media (max-width: 715px) {
+  .modal:has(.tiff-import) .dialog-body { --dialog-pad: 16px }
+  .tiff-workspace { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  .tiff-stage { height: clamp(120px, 22dvh, 235px) }
+  .tiff-source { flex-wrap: wrap; margin: 2px 0 8px }
+  .tiff-hist svg { height: 48px }
+  .tiff-import p.tiff-notice { margin-bottom: 8px }
+  .tiff-presets { margin: 8px 0 }
+}
+@media (max-width: 310px) {
+  .tiff-presets:has(.tiff-reuse) { grid-template-columns: 1fr 1fr }
+  .tiff-presets .tiff-reuse { grid-column: 1 / -1; flex-direction: row; gap: 6px }
+}

@@ -142,8 +142,8 @@ export function targetFor(j: Journal, doc: CollageDocument, assets: AssetsMap): 
   const tiles = panels(doc)
   const used = tiles.flatMap(t => [t.assetId, ...(t.insets?.flatMap(i => i.assetId ? [i.assetId] : []) ?? [])])
   const ids = used.length ? used : doc.poolAssetIds
-  const vector = ids.filter(id => assets[id]?.svg || assets[id]?.mimeType.toLowerCase().split(';')[0] === 'image/svg+xml')
-  const mix = vector.length && (vector.length !== ids.length || vector.some(id => assets[id].svg?.embedded))
+  const vector = ids.filter(id => assets[id]?.pdf || assets[id]?.svg || assets[id]?.mimeType.toLowerCase().split(';')[0] === 'image/svg+xml')
+  const mix = vector.length && (vector.length !== ids.length || vector.some(id => assets[id].pdf || assets[id].svg?.embedded))
   const kind = j.publisher === 'ACS' ? 'color' : mix ? 'mixed' : vector.length ? 'line' : 'photo'
   const previous = doc.settings.print?.widthMm ?? 180
   const widthMm = j.widths.length

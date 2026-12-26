@@ -5,11 +5,15 @@ import { panels } from '../engine/panels.ts'
 import { usage } from '../engine/document.ts'
 import { downloadBlob } from '../engine/exportCanvas.ts'
 import { originalBlob } from '../storage/assetStore.ts'
+import { originalId } from '../storage/assetKeys.ts'
 import { createProjectFile, readProjectFile } from '../storage/projectFile.ts'
-import { importProject } from '../storage/projectStore.ts'
+import { importProject, useSession } from '../storage/projectStore.ts'
 import { Dialog } from './Dialog.tsx'
 
 function fileTitle() {
+  const { library, status } = useSession.getState()
+  if (status !== 'memory' && status !== 'conflict' && !/^未命名工程( \d+)?$/.test(library.current.name))
+    return library.current.name
   const d = new Date()
   return 'CollageFlow-' + [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()]
     .map(n => String(n).padStart(2, '0')).join('')
@@ -19,6 +23,7 @@ export function ProjectDialog({ file, close, done }: {
   file?: File; close: () => void; done: (message: string, loaded: boolean) => void
 }) {
   const { doc, assets } = useEditor()
+  const temporary = useSession(s => s.status === 'memory' || s.status === 'conflict')
   const [data, setData] = useState<Awaited<ReturnType<typeof readProjectFile>>>()
   const [error, setError] = useState('')
   const [progress, setProgress] = useState('')
@@ -47,15 +52,20 @@ export function ProjectDialog({ file, close, done }: {
     try {
       if (data) {
         setProgress('正在恢复排版…')
-        await importProject(data.doc, data.files, i => setProgress('恢复 ' + i + ' / ' + data.files.length))
-        done('已打开 ' + file!.name + '，可撤销回上一个工程', true)
+        await importProject(data.doc, data.files, i => setProgress('恢复 ' + i + ' / ' + data.files.length),
+          file!.name, data.choices)
+        done(temporary ? '已临时打开工程，可撤销' : '已另存为本机工程「' + useSession.getState().library.current.name + '」', true)
       } else {
         let n = 0
         setProgress('正在整理原图…')
         const copy = limited ? { ...doc, poolAssetIds: included } : doc
-        const blob = await createProjectFile(copy, assets, id => {
+        const originals = new Map<string, Blob>()
+        const blob = await createProjectFile(copy, assets, async id => {
           setProgress('保存 ' + (++n) + ' / ' + included.length)
-          return originalBlob(id)
+          const key = originalId(id)
+          const source = originals.get(key) ?? await originalBlob(id)
+          originals.set(key, source)
+          return source
         })
         if (!await downloadBlob(blob, title + '.collageflow')) {
           setProgress('')
@@ -75,7 +85,8 @@ export function ProjectDialog({ file, close, done }: {
         <strong className="block truncate" title={file.name}>{file.name}</strong>
         {data ? <>
           <p>{data.doc.settings.rowCounts ? '按行等高' : data.doc.columns.length + ' 栏'} · {panels(data.doc).length} 张子图 · {data.files.length} 个素材</p>
-          <p>打开后，当前工作台会切换到此工程。可以在刷新或关闭前撤销。</p>
+          <p>{temporary ? '此窗口只能临时打开，修改不会自动保存。' :
+            '将作为新工程打开，当前工程仍保留在本机列表中。切换或关闭前可撤销导入。'}</p>
         </> : !error && <p role="status">正在校验工程与原图…</p>}
       </> : <>
         <label className="project-name">
@@ -92,6 +103,7 @@ export function ProjectDialog({ file, close, done }: {
           {limited ? '已排除 ' + unused + ' 个未用素材，本机素材池保持不变。' :
             unused ? '其中 ' + unused + ' 个未用于当前画布。' : ''}
           {included.length > 0 && '裁切外的图像内容也会保留。'}
+          {included.some(id => assets[id]?.pdf || assets[id]?.tiff) && 'PDF / TIFF 会保存原文件中的全部页面。'}
         </p>
       </>}
       {error && <p role="alert" className="export-error">{error}。当前工程未更改。</p>}

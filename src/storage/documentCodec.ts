@@ -11,7 +11,7 @@ const validFont = (v: string) => ['Arial', 'Times New Roman', 'Helvetica'].inclu
 const validCrop = (c: CropState) => c && [0, 90, 180, 270].includes(c.rotation)
   && validNumber(c.scale, 1, 3) && validNumber(c.panX, -1, 1) && validNumber(c.panY, -1, 1)
 
-function validSettings(s: Settings) {
+export function validSettings(s: Settings) {
   if (!s || !optionalFlag(s.grid)) return false
   if (s.rowCounts !== undefined && (!s.grid || !validRowCounts(s.rowCounts))) return false
   const { print, exportMode, labels: l, svgText: v } = s

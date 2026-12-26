@@ -1,3 +1,12 @@
+import type { PdfPageInfo } from '../engine/pdfImport.ts'
+import type { TiffFrame, TiffWindow } from '../engine/tiffImport.ts'
+
+/** The original bytes stay intact. Only these decisions travel in the archive. */
+export interface SourceSelection {
+  pdfPage?: number
+  tiff?: TiffWindow
+}
+
 export interface PhotoAsset {
   id: string
   name: string
@@ -6,8 +15,27 @@ export interface PhotoAsset {
   mimeType: string
   /** A count of SVG elements, never the artwork itself. */
   svg?: { texts: number; embedded: boolean; complex: boolean; plot?: boolean }
+  /** With PDF, natural dimensions are unrounded physical points, not thumbnail pixels. */
+  pdf?: PdfPageInfo
+  tiff?: TiffWindow & Pick<TiffFrame, 'bits' | 'pages'>
   /** A temporary object URL. Never saved in the document or metadata. */
   thumbUrl?: string
+}
+
+export function assetDimensions(a: PhotoAsset) {
+  const size = (n: number) => a.pdf ? +n.toFixed(2) : n
+  return size(a.naturalWidth) + ' × ' + size(a.naturalHeight) + (a.pdf ? ' pt' : ' px')
+}
+
+export function assetCaption(a: PhotoAsset) {
+  if (a.pdf) return 'PDF · ' + a.pdf.page + '/' + a.pdf.count
+  if (a.tiff) return a.tiff.bits + ' 位 TIFF' + (a.tiff.pages > 1 ? ' · ' + a.tiff.page + '/' + a.tiff.pages : '')
+  return ''
+}
+
+export function assetName(a: PhotoAsset) {
+  const page = a.pdf?.page ?? a.tiff?.page
+  return page && (a.pdf?.count ?? a.tiff?.pages ?? 1) > 1 ? 'P' + page + ' · ' + a.name : a.name
 }
 
 export type AssetsMap = Readonly<Record<string, PhotoAsset>>

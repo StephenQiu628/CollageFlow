@@ -60,7 +60,10 @@ fn extension(name: &str) -> Result<&str, String> {
     let ext = name.rsplit_once('.').map(|x| x.1).unwrap_or("");
     if name.contains(['/', '\\', ':'])
         || name.chars().any(char::is_control)
-        || !matches!(ext, "collageflow" | "tif" | "png" | "jpg" | "webp" | "svg")
+        || !matches!(
+            ext,
+            "collageflow" | "tif" | "png" | "jpg" | "webp" | "svg" | "pdf"
+        )
     {
         return Err("文件名或类型无效".into());
     }
@@ -232,6 +235,7 @@ mod tests {
     fn picker_names_are_only_suggestions() {
         assert_eq!(extension("组图 (a).collageflow").unwrap(), "collageflow");
         assert_eq!(extension("图1.svg").unwrap(), "svg");
+        assert_eq!(extension("图1.pdf").unwrap(), "pdf");
         assert!(extension("../test.png").is_err());
         assert!(extension("C:\\draft.png").is_err());
         assert!(extension("draft.png.exe").is_err());

@@ -9,7 +9,7 @@ export interface ImageQuality {
   assetId: string
   insetId?: string
   name: string
-  type: 'photo' | 'svg' | 'embedded'
+  type: 'photo' | 'svg' | 'embedded' | 'pdf'
   ppi: number | null
   leftMm: number
   topMm: number
@@ -22,12 +22,12 @@ function placement(
   tileId: string, asset: PhotoAsset, box: { x: number; y: number; width: number; height: number },
   imageWidth: number, inset?: Inset,
 ): ImageQuality {
-  const vector = asset.svg || asset.mimeType.toLowerCase().split(';')[0].trim() === 'image/svg+xml'
+  const vector = asset.pdf || asset.svg || asset.mimeType.toLowerCase().split(';')[0].trim() === 'image/svg+xml'
   // imageWidth spans the complete source along its original x axis, before rotation.
   // It includes any crop or magnification, even when most of the source lies outside the box.
   return {
     tileId, assetId: asset.id, ...(inset && { insetId: inset.id }), name: asset.name,
-    type: asset.svg?.embedded ? 'embedded' : vector ? 'svg' : 'photo',
+    type: asset.pdf ? 'pdf' : asset.svg?.embedded ? 'embedded' : vector ? 'svg' : 'photo',
     ppi: vector ? null : asset.naturalWidth / (imageWidth / 25.4),
     leftMm: box.x, topMm: box.y, widthMm: box.width, heightMm: box.height,
     zoom: inset ? clamp(inset.zoom, 1, 12) : 1,

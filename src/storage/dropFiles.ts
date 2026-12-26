@@ -44,6 +44,9 @@ export async function dropFiles(data: DataTransfer, fail: OnFailure = () => {}):
   return files
 }
 
+export const acceptedSources = 'image/*,.svg,.tif,.tiff,application/pdf,.pdf'
+
 export function isImage(file: File) {
-  return file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp|gif|avif|tiff?|svg|heic)$/i.test(file.name)
+  return file.type.startsWith('image/') || file.type === 'application/pdf' ||
+    /\.(png|jpe?g|webp|bmp|gif|avif|tiff?|svg|heic|pdf)$/i.test(file.name)
 }

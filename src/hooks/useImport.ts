@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { findTile, insertTiles, type Slot } from '../engine/document.ts'
+import { changeTile, findTile, insertTiles, type Slot } from '../engine/document.ts'
 import { isCropped } from '../engine/layout.ts'
 import { withImportedText } from '../engine/svgText.ts'
 import { applyTileAsset, replaceTileAsset, type TileAssetEdit } from '../engine/replace.ts'
-import { newTile, type CollageDocument, type PhotoAsset, type PhotoTile } from '../types/collage.ts'
+import { newTile, type CollageDocument, type Inset, type PhotoAsset, type PhotoTile } from '../types/collage.ts'
 import { useEditor } from '../state/editor.ts'
 import { dropFiles, isImage } from '../storage/dropFiles.ts'
-import { liveAsset, prepareAsset, releaseAssets, type AssetRecord } from '../storage/assetStore.ts'
+import { liveAsset, originalBlob, releaseAssets, type AssetRecord } from '../storage/assetStore.ts'
 import type { Point } from '../components/DragLayer.tsx'
+import { useSourceDialog } from './useSourceDialog.tsx'
 
 export type StoreAsset = (record: AssetRecord, original: File) => Promise<void>
-export type AddToTile = (tile: PhotoTile, source: File | string, apply: TileAssetEdit) => Promise<boolean>
+export type AddToTile = (tile: PhotoTile, source: File | string, apply: TileAssetEdit, previous?: PhotoAsset) => Promise<boolean>
 export type ReplaceImage = (tile: PhotoTile, source: File | string, full?: boolean) => Promise<boolean>
+export type ReviseSource = (tile: PhotoTile, inset?: Inset) => Promise<void>
 interface Options {
   locate: (p: Point) => Slot | null
   mark: (slot: Slot | null) => void
@@ -25,6 +27,7 @@ export function useImport({ locate, mark, notify, store, enabled }: Options) {
   const folderInput = useRef<HTMLInputElement>(null)
   const nextSlot = useRef<Slot | null>(null)
   const importing = useRef(false)
+  const { dialog, readSource } = useSourceDialog()
   const [progress, setProgress] = useState('')
   const [fileOver, setFileOver] = useState(false)
   const upload = (slot: Slot | null = null) => {
@@ -45,19 +48,26 @@ export function useImport({ locate, mark, notify, store, enabled }: Options) {
       const files = (Array.isArray(selection) ? selection
         : await dropFiles(selection, name => errors.push(name))).filter(isImage)
       if (!files.length) return notify(errors.length ? '文件读取失败，请检查访问权限'
-        : '未找到图片，请选择可在浏览器中打开的图片', true)
+        : '请选择图片、PDF 或 TIFF 文件', true)
+      let reason = ''
       for (const [i, file] of files.entries()) {
         setProgress('导入 ' + (i + 1) + ' / ' + files.length)
         try {
-          const record = await prepareAsset(file)
-          await store(record, file)
-          items.push(liveAsset(record))
+          for await (const record of readSource(file, true)) {
+            if (record.meta.pdf) setProgress('导入 PDF 第 ' + record.meta.pdf.page + ' 页')
+            await store(record, file)
+            items.push(liveAsset(record))
+          }
         } catch (error) {
           console.warn('导入失败', file.name, error)
           errors.push(file.name)
+          reason ||= error instanceof Error && error.name === 'Error' ? error.message : ''
         }
       }
-      if (!items.length) return notify('无法读取图片，请检查文件格式或浏览器存储空间', true)
+      if (!items.length) {
+        if (errors.length) notify(reason || '无法读取图片，请检查文件格式或浏览器存储空间', true)
+        return
+      }
       const { register, edit, select, commit } = useEditor.getState()
       commit()
       register(items)
@@ -84,9 +94,9 @@ export function useImport({ locate, mark, notify, store, enabled }: Options) {
       importing.current = false
       setProgress('')
     }
-  }, [enabled, notify, store])
+  }, [enabled, notify, store, readSource])
 
-  const addToTile = useCallback<AddToTile>(async (tile, source, apply) => {
+  const addToTile = useCallback<AddToTile>(async (tile, source, apply, previous) => {
     if (importing.current || !enabled) return false
     importing.current = true
     try {
@@ -103,7 +113,9 @@ export function useImport({ locate, mark, notify, store, enabled }: Options) {
       } else {
         if (!isImage(source)) return false
         setProgress('读取图片…')
-        const record = await prepareAsset(source)
+        let record: AssetRecord | undefined
+        for await (const selected of readSource(source, false, previous)) { record = selected; break }
+        if (!record) throw new DOMException('已取消导入', 'AbortError')
         if (!unchanged()) return false
         next = applyTileAsset(doc, tile, record.meta, apply)
         if (next === doc) return false
@@ -121,13 +133,52 @@ export function useImport({ locate, mark, notify, store, enabled }: Options) {
       edit(() => next)
       return true
     } catch (error) {
-      console.warn('无法应用图片', error)
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        if (previous) return false
+        throw error
+      }
+      if (!previous && source instanceof File) throw error
+      notify('无法应用图片，请检查文件或本机存储空间', true)
       return false
     } finally {
       importing.current = false
       setProgress('')
     }
-  }, [enabled, store])
+  }, [enabled, store, notify, readSource])
+
+  // A new asset leaves other placements and undo history untouched. Calibration
+  // is valid across a window change on the same frame only.
+  const reviseSource = useCallback<ReviseSource>(async (tile, inset) => {
+    const previous = useEditor.getState().assets[inset?.assetId ?? tile.assetId]
+    if (!previous?.tiff && !previous?.pdf) return
+    try {
+      const original = await originalBlob(previous.id)
+      const file = original instanceof File ? original : new File([original], previous.name, { type: previous.mimeType })
+      let sameFrame = false
+      const changed = await addToTile(tile, file, (doc, id, asset) => {
+        if (previous.pdf && previous.pdf.page === asset.pdf?.page) return doc
+        if (asset.tiff && previous.tiff && asset.tiff.page === previous.tiff.page) {
+          if (asset.tiff.black === previous.tiff.black && asset.tiff.white === previous.tiff.white) return doc
+          sameFrame = true
+        }
+        if (inset) {
+          const list = findTile(doc, id)?.insets
+          if (!list?.some(i => i.id === inset.id && i.assetId === previous.id)) return doc
+          return changeTile(doc, id, { insets: list.map(i => i.id === inset.id ? { ...i, assetId: asset.id } : i) })
+        }
+        if (sameFrame) return changeTile(doc, id, { assetId: asset.id })
+        return replaceTileAsset(doc, id, previous, asset)
+      }, previous)
+      if (changed && inset) {
+        useEditor.getState().selectInset(tile.id, inset.id)
+        notify(sameFrame ? '已调整小图的显示范围，主图保持不变' : '已更换小图页面，请复查取景和遮挡')
+      } else if (changed) notify(sameFrame ? '已调整当前图块的显示范围，原图和标尺不变' :
+        '已更换页面，旧图仍在素材池。请检查裁切、标注和放大区。' +
+        (tile.annotations?.some(a => a.calibration) ? '换页后请重新标定。' : ''))
+    } catch (error) {
+      notify(error instanceof Error ? error.message : '原件读取失败，请重新导入', true)
+    }
+  }, [addToTile, notify])
 
   const replacePhoto = useCallback<ReplaceImage>(async (tile, source, full = false) => {
     const previous = useEditor.getState().assets[tile.assetId]
@@ -188,5 +239,5 @@ export function useImport({ locate, mark, notify, store, enabled }: Options) {
     if (files.length) void importFiles(files, nextSlot.current)
     nextSlot.current = null
   }
-  return { input, folderInput, pick, upload, folder, fileOver, progress, importFiles, addToTile, replacePhoto }
+  return { input, folderInput, pick, upload, folder, fileOver, progress, importFiles, addToTile, replacePhoto, reviseSource, dialog }
 }

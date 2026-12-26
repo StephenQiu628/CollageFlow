@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { base, button, click, context, counts, el, finish, graphic, names, open, page, snap, upload } from './driver.mjs'
+import { base, browser, button, click, context, counts, el, finish, graphic, names, open, page, snap, upload } from './driver.mjs'
 
 const saved = async (tab=page) =>
   tab.waitForFunction(()=>document.querySelector('.save-state')?.textContent.includes('已保存到本机'))
@@ -119,6 +119,31 @@ try {
   await button('2 栏').click()
   assert.equal(JSON.parse(await record('read')).version,99)
   console.log('PASS · unsupported future version is never overwritten')
+  // A fresh private window can allow text in IndexedDB but reject Blobs.
+  const temporary = await browser.newPage({ acceptDownloads: true })
+  try {
+    await temporary.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function(value, key) {
+        if (value instanceof Blob) throw new DOMException('private window', 'DataCloneError')
+        return put.call(this, value, key)
+      }
+    })
+    await temporary.goto(base)
+    await saved(temporary)
+    await temporary.getByLabel('选择图片', { exact: true }).setInputFiles(await graphic('temporary.png', 120, 60))
+    await temporary.locator('.asset-entry').waitFor()
+    assert.match(await temporary.locator('.notice').innerText(), /临时编辑.*保存副本/)
+    await temporary.getByRole('button', { name: '关闭提示' }).click()
+    await temporary.getByRole('button', { name: '保存副本', exact: true }).click()
+    const pending = temporary.waitForEvent('download')
+    await temporary.getByRole('button', { name: '下载副本' }).click()
+    const exported = await pending
+    assert.equal(await exported.failure(), null)
+    assert.ok(exported.suggestedFilename().endsWith('.collageflow'))
+    await exported.delete()
+    console.log('PASS · first Blob rejected in a private window, a manual project backup still works')
+  } finally { await temporary.close() }
 } catch(e) {
   await snap('failed-recovery')
   throw e

@@ -118,7 +118,7 @@ export function placeMarks(doc: CollageDocument, layout: Layout, assets?: Assets
     if (!frame?.width || !frame.height) return []
     const tile = owner && mark.calibration ? findTile(doc, owner) : undefined
     const asset = tile && assets?.[tile.assetId]
-    const scale = tile && asset && !asset.svg && asset.mimeType !== 'image/svg+xml' &&
+    const scale = tile && asset && !asset.pdf && !asset.svg && asset.mimeType !== 'image/svg+xml' &&
       mark.calibration!.pixels <= Math.hypot(asset.naturalWidth, asset.naturalHeight)
       ? sourceScale(tile, frame, asset) : undefined
     const ink = annotationGeometry(resolved(mark, frame), frame, layout.totalWidth, doc.settings, scale)

@@ -26,7 +26,7 @@ interface Editor {
   tab: InspectorTab
   setTab: (tab: InspectorTab) => void
   selectInset: (tileId: string, id: string | null) => void
-  load: (doc: Doc, assets: AssetsMap) => void
+  load: (doc: Doc, assets: AssetsMap, undoImport?: boolean) => void
   register: (items: PhotoAsset[]) => void
   forget: (ids: string[]) => void
   edit: (change: Change) => void
@@ -56,7 +56,13 @@ export const useEditor = create<Editor>((set, get) => ({
   setTab: tab => set({ tab, activeMark: null, drawing: null, ...(tab === 'annotations' && { cropping: null, activeInset: null }) }),
   startDrawing: drawing => set({ tab: 'annotations', drawing, selected: null, cropping: null, activeInset: null, activeMark: null }),
   selectMark: activeMark => set({ tab: 'annotations', activeMark, drawing: null, selected: null, cropping: null, activeInset: null }),
-  load: (doc, assets) => set({ doc, assets, ...emptyHistory }),
+  // Explicit project switches start fresh. Importing a backup keeps exactly
+  // one undo step, without exposing the previous project's older edit history.
+  load: (doc, assets, undoImport = false) => set(s => ({
+    ...emptyHistory, doc, tab: 'layout', onPaper: false,
+    assets: undoImport ? { ...s.assets, ...assets } : assets,
+    undoStack: undoImport ? [s.doc] : [],
+  })),
   register: items => set(s => ({
     assets: { ...s.assets, ...Object.fromEntries(items.map(asset => [asset.id, asset])) },
   })),

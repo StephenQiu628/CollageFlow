@@ -31,7 +31,7 @@ export function ScaleDialog({ item, close, apply }: ScaleDialogProps) {
     const labels = labelMap(doc)
     return panels(doc, 'row').flatMap((tile, i) => {
       const asset = assets[tile.assetId]
-      if (!asset || asset.svg || asset.mimeType.split(';')[0].trim().toLowerCase() === 'image/svg+xml') return []
+      if (!asset || asset.pdf || asset.svg || asset.mimeType.split(';')[0].trim().toLowerCase() === 'image/svg+xml') return []
       const name = '子图 ' + (labels[tile.id] || (i + 1)) + ' · ' + asset.name
       return [{ tile, asset, name }]
     })

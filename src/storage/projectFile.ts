@@ -1,4 +1,6 @@
-import type { AssetsMap, CollageDocument } from '../types/collage.ts'
+import type { AssetsMap, CollageDocument, SourceSelection } from '../types/collage.ts'
+import { pdfMime } from '../engine/pdfImport.ts'
+import { isTiffWindow } from '../engine/tiffImport.ts'
 import { panels } from '../engine/panels.ts'
 import { parseDocument } from './documentCodec.ts'
 
@@ -15,7 +17,7 @@ const MAX_JSON = 8 * 1024 * 1024
 const BLOCK = 1024 * 1024
 const MIME = 'application/vnd.collageflow.project'
 
-type Entry = { id: string; name: string; type: string; blob: number }
+type Entry = SourceSelection & { id: string; name: string; type: string; blob: number }
 type Content = { size: number; crc32: number }
 type Manifest = { doc: CollageDocument; files: Entry[]; blobs: Content[] }
 
@@ -59,6 +61,19 @@ function safeName(name: string) {
     !/^[.]{1,2}$/.test(name.trim()) && !/[\\/:\x00-\x1f\x7f]/.test(name)
 }
 const imageType = (type: string) => typeof type === 'string' && /^image\/[a-z0-9][a-z0-9.+_-]{0,126}$/.test(type)
+
+/** Validate and project only the page/window. Dimensions and rotation are
+ * always calculated from the original bytes at import time. */
+function sourceChoice(type: string, { pdfPage, tiff }: SourceSelection): SourceSelection {
+  if (type === pdfMime) {
+    if (!Number.isSafeInteger(pdfPage) || pdfPage! < 1 || tiff !== undefined) throw invalid()
+    return { pdfPage }
+  }
+  if (!imageType(type) || pdfPage !== undefined) throw invalid()
+  if (tiff === undefined) return {} // Old, browser-decodable TIFFs had no window.
+  if (type !== 'image/tiff' || !isTiffWindow(tiff)) throw invalid()
+  return { tiff: { page: tiff.page, black: tiff.black, white: tiff.white } }
+}
 
 // Explicitly project the v1 document. The live store may contain URLs, UI
 // fields or local data which must never be included as incidental metadata.
@@ -115,6 +130,7 @@ export async function createProjectFile(
 ): Promise<Blob> {
   const manifest: Manifest = { doc: checkedDocument(doc), files: [], blobs: [] }
   const originals: Blob[] = []
+  const checksums = new Map<Blob, number>()
   const candidates = new Map<string, number[]>()
   for (const id of manifest.doc.poolAssetIds) {
     const asset = assets[id]
@@ -123,9 +139,11 @@ export async function createProjectFile(
     const original = await read(id)
     if (!(original instanceof Blob) || original.size <= 0) throw new Error('备份缺少原图或原图为空')
     const mime = asset.mimeType.toLowerCase().split(';')[0].trim()
-    const type = imageType(mime) ? mime : 'image/unknown'
+    const type = mime === pdfMime || imageType(mime) ? mime : 'image/unknown'
+    const selection = sourceChoice(type, { pdfPage: asset.pdf?.page, tiff: asset.tiff })
     const size = original.size
-    const crc = await checksum(original)
+    const crc = checksums.get(original) ?? await checksum(original)
+    checksums.set(original, crc)
     const key = size + '/' + crc
     const matches = candidates.get(key) ?? []
     let blob = -1
@@ -139,7 +157,7 @@ export async function createProjectFile(
       matches.push(blob)
       candidates.set(key, matches)
     }
-    manifest.files.push({ id, name: asset.name, type, blob })
+    manifest.files.push({ id, name: asset.name, type, blob, ...selection })
   }
   const json = new TextEncoder().encode(JSON.stringify(manifest))
   if (json.byteLength > MAX_JSON) throw tooLarge()
@@ -151,7 +169,9 @@ export async function createProjectFile(
   return new Blob([header, json, ...originals], { type: MIME })
 }
 
-export async function readProjectFile(file: Blob): Promise<{ doc: CollageDocument; files: File[] }> {
+export async function readProjectFile(file: Blob): Promise<{
+  doc: CollageDocument; files: File[]; choices?: SourceSelection[]
+}> {
   if (!(file instanceof Blob) || file.size < HEADER) throw invalid()
   const header = new DataView(await file.slice(0, HEADER).arrayBuffer())
   if (header.getUint32(0) !== MAGIC) throw new Error('请选择 .collageflow 工程文件')
@@ -170,9 +190,11 @@ export async function readProjectFile(file: Blob): Promise<{ doc: CollageDocumen
   const doc = checkedDocument(data.doc)
   if (data.files.length !== doc.poolAssetIds.length || data.blobs.length > data.files.length) throw invalid()
   const used = new Set<number>()
+  const choices: SourceSelection[] = []
   for (const [index, entry] of data.files.entries()) {
-    if (!entry || entry.id !== doc.poolAssetIds[index] || !imageType(entry.type) ||
+    if (!entry || entry.id !== doc.poolAssetIds[index] ||
       !Number.isInteger(entry.blob) || entry.blob < 0 || entry.blob >= data.blobs.length) throw invalid()
+    choices.push(sourceChoice(entry.type, entry))
     if (!safeName(entry.name)) throw invalidName()
     used.add(entry.blob)
   }
@@ -189,8 +211,16 @@ export async function readProjectFile(file: Blob): Promise<{ doc: CollageDocumen
   for (const [i, original] of originals.entries()) {
     if (await checksum(original) !== data.blobs[i].crc32) throw new Error('工程中的原图校验失败，请重新选择备份')
   }
-  const files = data.files.map(({ name, type, blob }) => new File([originals[blob]], name, { type }))
-  return { doc, files }
+  // Reuse file identity only for the same verified archive entry. Matching
+  // names or checksums alone are insufficient evidence of a shared file.
+  const sources = new Map<string, File>()
+  const files = data.files.map(({ name, type, blob }) => {
+    const key = JSON.stringify([blob, type, name])
+    const source = sources.get(key) ?? new File([originals[blob]], name, { type })
+    sources.set(key, source)
+    return source
+  })
+  return { doc, files, ...(choices.some(c => c.pdfPage || c.tiff) && { choices }) }
 }
 
 /** Work on an isolated, validated copy so the active document remains undoable. */

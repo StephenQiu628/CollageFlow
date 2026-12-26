@@ -1,0 +1,40 @@
+.modal:has(.pdf-picker) { width: min(610px, calc(100vw - 24px)) }
+.pdf-picker { min-width: 0 }
+.pdf-source, .pdf-controls, .pdf-navigation, .pdf-range, .pdf-picker label {
+  display: flex; align-items: center; gap: 8px;
+}
+.pdf-source, .pdf-controls { justify-content: space-between }
+.pdf-controls { flex-wrap: wrap }
+.pdf-source { margin: 6px 0 12px }
+.pdf-source strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550 }
+.pdf-source span { flex: none }
+.pdf-source span, .pdf-navigation span, .pdf-tip { color: var(--muted); font-size: 12px }
+.pdf-stage {
+  position: relative; border-radius: 9px; background: #e7ebf1;
+  height: clamp(155px, calc(100dvh - 362px), 405px);
+}
+.pdf-preview, .pdf-stage > span {
+  position: absolute; inset: 14px; display: flex; align-items: center; justify-content: center;
+}
+.pdf-preview canvas { max-height: 100%; max-width: 100%; background: white; box-shadow: 0 1px 5px #13244021; cursor: zoom-in }
+.pdf-preview.zoomed { overflow: auto; align-items: flex-start; justify-content: flex-start; overscroll-behavior: contain }
+.pdf-preview.zoomed canvas { flex: none; max-height: none; max-width: none; cursor: zoom-out; margin: auto }
+.pdf-stage .pdf-zoom { position: absolute; right: 6px; top: 6px; background: #fff; box-shadow: 0 1px 5px #13244021 }
+.pdf-stage > span { color: var(--muted); line-height: 1.6 }
+.pdf-controls { margin: 10px 0 }
+.pdf-picker input:not([type=checkbox]) {
+  height: 32px; padding: 0 8px; background: white; color: var(--ink);
+  border: 1px solid #ccd6e6; border-radius: 7px;
+}
+.pdf-picker input[aria-invalid=true] { border-color: var(--danger) }
+.pdf-navigation input { width: 60px; text-align: center; appearance: textfield }
+.pdf-navigation input::-webkit-inner-spin-button { appearance: none }
+.pdf-controls label, .pdf-controls input[type=checkbox] { accent-color: var(--blue); cursor: pointer }
+.pdf-range { margin-bottom: 10px }
+.pdf-range label, .pdf-range input { min-width: 0; flex: 1 }
+.pdf-warning { font-size: 12px; color: var(--danger) }
+@media (max-width: 420px) {
+  .modal:has(.pdf-picker) .dialog-body { --dialog-pad: 15px }
+  .pdf-navigation { gap: 4px }
+  .pdf-range { gap: 5px }
+}

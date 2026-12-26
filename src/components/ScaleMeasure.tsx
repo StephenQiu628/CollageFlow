@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { Hand, Minus, Plus, Scan, Undo2 } from 'lucide-react'
 import { clamp } from '../engine/cropMath.ts'
-import { originalBlob } from '../storage/assetStore.ts'
+import { displayBlob } from '../storage/assetStore.ts'
 import { useImageUrl } from '../hooks/useDetailPreview.ts'
 import type { PhotoAsset } from '../types/collage.ts'
 import { IconButton } from './Controls.tsx'
@@ -46,10 +46,12 @@ export function ScaleMeasure({ asset, value, change }: Props) {
   const pixels = (segment: Segment) => String(Math.min(Math.hypot(w,h), Number(pretty(distance(segment)))))
 
   useEffect(() => {
-    let live = true
-    originalBlob(asset.id).then(file => { if (live) setOriginal(file) }).catch(() => { if (live) setFailed(true) })
-    return () => { live = false }
-  }, [asset.id])
+    const abort = new AbortController()
+    displayBlob(asset, undefined, abort.signal)
+      .then(file => { if (!abort.signal.aborted) setOriginal(file) })
+      .catch(() => { if (!abort.signal.aborted) setFailed(true) })
+    return () => abort.abort()
+  }, [asset])
   useLayoutEffect(() => {
     const view = stage.current!
     const update = () => setFit(Math.min(view.clientWidth / w, view.clientHeight / h))

@@ -213,6 +213,7 @@ export function journalScore(doc: CollageDocument, assets: AssetsMap, target: Jo
   if (raster.length) manual.push('照片和已栅格化的标注需人工核字号与标尺。' +
     (target.kind === 'mixed' ? '混合图中的位图按照片估算，位图线稿需单独核对。' : ''))
   if (quality.some(q => q.type === 'embedded')) manual.push('SVG 内嵌位图的原生分辨率无法自动确认。')
+  if (quality.some(q => q.type === 'pdf')) manual.push('请核对 PDF 原页的字体、字号和内嵌位图清晰度，它们不参与自动检查。')
   if (quality.some(q => q.type === 'svg' && !assets[q.assetId].svg?.texts)) manual.push('无文本的 SVG 可能已转曲，请目视检查。')
   if (quality.some(q => q.insetId)) manual.push('请核对小图取景、引线和遮挡。')
   if (tiles.some(t => t.crop.scale > 1 || t.aspectMode === 'custom')) manual.push('存在构图调整，请复查数据和坐标轴是否被裁掉。')

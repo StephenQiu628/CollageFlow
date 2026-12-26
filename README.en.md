@@ -10,7 +10,14 @@ Arrange plots, micrographs and sample photos together. Drag panels to reorder th
 
 **Try the built-in example.** [Download the standalone HTML file](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/index.html) and open it in Chrome. The interface is in Simplified Chinese. In an empty project, click **SVG 论文示例** (paper example). Open **SVG 文字** (SVG text), change 8 pt to 10 pt, then click **校对** (proof) to inspect the axes and legends. The three PNG field maps and three SVG plots use mathematical functions for demonstration.
 
-## New in 1.1
+## New in 1.2
+
+- **Pick PDF pages.** Drag a PDF into **素材池**. Use the zoom control to read the axis labels. Select a page or enable **批量选页** and enter `3, 1–2` to import pages in that order. Each batch can include up to 100 pages. You can switch the page in a panel or an independent inset later.
+- **Export a vector PDF.** Set the print width and choose **导出高清大图 → PDF → 校对成图**. The proof reopens the generated file, so you can check the actual curves, text, zoomed regions and scale bars before saving. Photos keep their original pixels.
+- **Adjust 16-bit TIFFs.** Choose a microscopy frame and inspect the histogram. Set the black and white points, stretch to the sampled range or restore the full range. Revisit the mapping under **调整 TIFF 显示**. The project keeps the original TIFF. Figures use a linear 8-bit rendering.
+- **Keep Figure 1, Figure 2 and supplementary figures in separate projects.** Open **本机工程** to create, search, rename, duplicate and switch projects. Under **样式模板**, reuse the print width, type sizes, panel labels, spacing, journal and export settings. The target project keeps its columns, crops and annotations.
+
+### Other tools
 
 - **Mix row lengths.** Under **排版 → 按行等高**, enter `1+3` for a full-width panel over a row of three, or try `2+3+4`. Each row takes one to six groups. A split counts as one group. The last count repeats for any remaining panels. With exactly five unsplit panels, **左 1 右 4** stacks two pairs beside the first panel. Interior seams can differ with the source aspect ratios.
 - **Keep scientific notation legible.** Under **SVG 文字 → 层级**, the default matches body text while retaining relative script sizes. The proportional option scales around the most common size, preserving title and legend hierarchy. The last option forces all text to the same size, including scripts, as in 1.0. Review complex formulas at high zoom.
@@ -22,18 +29,18 @@ Arrange plots, micrographs and sample photos together. Drag panels to reorder th
 | Edition | Getting started |
 | --- | --- |
 | [Standalone HTML](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/index.html) | Save the single file and open it in Chrome. No app installation needed. |
-| [macOS universal DMG](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.1.0-macOS-universal.dmg) | For Apple silicon and Intel Macs with macOS 14 or later. Drag CollageFlow into Applications and launch it from there. This build has an ad hoc signature and has not been notarized by Apple. |
-| [Windows x64 portable EXE](https://github.com/StephenQiu628/CollageFlow/releases/latest/download/CollageFlow-1.1.0-Windows-x64.exe) | Run the executable directly. Requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The executable is unsigned, so Windows may show an unknown publisher warning. The file structure and dependencies have been checked. This build still needs testing on Windows. |
+| [macOS universal DMG](https://github.com/StephenQiu628/CollageFlow/releases/download/v1.2.0/CollageFlow-1.2.0-macOS-universal.dmg) | For Apple silicon and Intel Macs with macOS 14 or later. Drag CollageFlow into Applications and launch it from there. This build has an ad hoc signature and has not been notarized by Apple. |
+| [Windows x64 portable EXE](https://github.com/StephenQiu628/CollageFlow/releases/download/v1.2.0/CollageFlow-1.2.0-Windows-x64.exe) | Run the executable directly. Requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). The executable is unsigned, so Windows may show an unknown publisher warning. The file structure and dependencies have been checked. This build still needs testing on Windows. |
 
-**Switching editions or computers.** Each edition keeps its own autosaved project. Choose **保存副本** (save a copy) in the original editor, then **打开工程** (open project) in the new one and select the `.collageflow` file. Desktop editions use the system save dialog for projects and images.
+**Switching editions or computers.** Each edition stores its projects locally. In the same storage location, your previous project migrates into the list automatically. Before switching versions, choose **保存副本** (save a copy) in the original editor, then **打开工程** (open project) in the new one and select the `.collageflow` file. Desktop editions use the system save dialog for projects and images.
 
 ## Prepare your first figure
 
-1. **Import.** Drag PNG, JPEG, WebP or SVG files into **素材池** (asset library) on the left. You can also choose a folder or paste images. Preserve text objects when exporting SVGs from your plotting software.
+1. **Import.** Drag PDF or SVG plots, TIFF micrographs, PNG, JPEG or WebP photos into **素材池** (asset library) on the left. You can also choose a folder or paste images. Preserve text objects when exporting SVGs from your plotting software.
 2. **Arrange.** Drag images to the canvas and follow the blue insertion line. Alternatively, click **一键论文排版** (paper layout) to create a white grid with square corners and external labels. An empty canvas uses all files in library order. An existing layout uses only the panels already on the canvas.
 3. **Set the final width.** Open **期刊排版** (journal layout). On small screens, use **排版 → 论文排版 → 期刊排版与评分**. Select a publisher, journal, width and artwork type. Compare **当前排版** (current layout) with **适配方案** (proposal). Click the preview to enlarge it. Choose **保留现有栏宽和分组** to preserve your column widths and groups.
 4. **Check the text.** Set the font and point size under **SVG 文字**. Use **子图编号** (panel labels) to set numbering order, style and position. Add arrows, text or calibrated scale bars under **标注** (annotations).
-5. **Save and export.** Save a `.collageflow` copy for future edits. Open **导出高清大图 → 校对成图** (export → proof), click any area to inspect it at 100%, then click **下载图片** to save the finished SVG, PNG, TIFF, JPG or WebP.
+5. **Save and export.** Save a `.collageflow` copy for future edits. Open **导出高清大图 → 校对成图** (export → proof), click any area to inspect it at 100%, then click **下载图片** to save the finished PDF, SVG, PNG, TIFF, JPG or WebP.
 
 ## Arrange panels and insets
 
@@ -85,19 +92,30 @@ The editor compares the current arrangement with grids of up to six columns. It 
 
 - **Confirm the artwork type.** A PNG or JPEG can contain line art. In mixed figures the editor estimates raster components as photographs. Check rasterized lines separately.
 - **Inspect low-resolution warnings.** Click **查看明细** (details), then a filename to locate the affected panel or inset. Effective ppi depends on original pixels, cropping, zoom and printed size. The estimated source dimensions assume the same aspect ratio and framing. Use a higher-resolution original, reduce magnification or print the panel smaller. Raising export ppi alone cannot recover missing detail.
-- **Check delivery requirements.** Use SVG for editable artwork or TIFF for single-channel grayscale. Keep your originals. Prepare PDF, CMYK or specific layered formats separately. Use the Nature preset for proofing. Confirm width and type size with the editor for Polymer Journal. Check any restrictions on combined panels and insets.
+- **Check delivery requirements.** Choose PDF or SVG for vector artwork or TIFF for single-channel grayscale. Keep your originals. Prepare CMYK or specific layered formats separately. Check the fonts and embedded image resolution of PDF panels manually. The score excludes PDF preview pixels. Use the Nature preset for proofing. Confirm width and type size with the editor for Polymer Journal. Check any restrictions on combined panels and insets.
+
+## Importing plots and micrographs
+
+- PDF decoding runs locally and respects the page crop and rotation. Raster output redraws the visible region at the requested size. Flatten any comments or form fields you need before import. Encrypted PDFs and XFA forms are unsupported. Convert EPS to PDF or SVG in your source application.
+- A PDF scales as a single page, including its text. A linked zoom also magnifies that text. To match the printed size of every axis label, use SVGs with editable text.
+- Classic TIFF supports unsigned 8-bit and 16-bit grayscale and RGB, including declared alpha, strips, tiles and multiple main pages. Supported compression methods include LZW, Deflate, PackBits and uncompressed data. Convert BigTIFF, floating-point, signed or proprietary stacks first. Each page is limited to 32,767 px per side, 67 megapixels and 256 MiB of decoded samples.
+- When comparing intensities, apply the same justified display range to the full series. In a local project, **沿用上次** recalls your last confirmed range for a matching bit depth, grayscale or RGB mode and inversion setting. You can preview it before applying. Restarting clears this shortcut but preserves the saved settings of each imported image. Changing the range on the same page preserves the calibration. Recalibrate after changing pages. Use the original data for quantitative analysis.
 
 ## Output and project files
 
 **按版面** (print size) computes pixel width as `ceil(width in mm × ppi / 25.4)`. A 180 mm figure is 2,126 px wide at 300 ppi or 4,252 px at 600 ppi. PNG, JPG and TIFF include resolution metadata. WebP uses ppi to determine pixel dimensions only. **按像素** (pixel size) defaults to a 2,400 px PNG and also offers 1,200 px, 3,600 px and custom widths.
 
-**SVG export.** Select SVG in **导出高清大图** and set the physical width in millimeters. This standalone file retains common static vector paths, editable text, labels, annotations, scale bars and inset guides. It embeds the original raster files, including hidden cropped areas and potentially camera metadata. Review before sharing. Fonts are not embedded. Complex styles, external resources, filters and dynamic elements have limited support. Check the result in your target editor. SVG applies to this export only. Journal scoring uses the raster preset.
+**PDF export.** Specify the physical width in millimeters. The file retains the drawing instructions of imported PDF pages and linked close-ups. Supported SVG paths, labels, annotations and scale bars remain vector objects. The exporter embeds photos at their original pixel dimensions. Newly drawn text uses bundled Arimo, Tinos and a subset of Simplified Chinese glyphs. Imported pages retain their source fonts. Review formulas, transparency and font substitutions in your destination software. For PDFs with optional layers, flatten the visible layers in the original application first. Some SVG features, including gradient strokes, variable-opacity gradients and complex blending, trigger a warning. Use SVG or TIFF to preserve these effects.
+
+**SVG export.** This standalone file preserves common static SVG paths, editable text, labels, annotations, scale bars and inset guides. It embeds original PNG, JPEG and WebP files and renders TIFF frames as PNGs with the selected display range. Imported PDF pages become 600 ppi images at the largest size used in the layout. Choose PDF to retain the source page vectors. SVG fonts are not embedded. Check complex styles, filters and dynamic elements in your target editor. PDF and SVG are one-off export options. The journal score uses your raster settings.
+
+**Before sharing.** PDF and SVG clipping changes the visible area. Metadata, cropped regions or unused shared resources may still be present. Export a reviewed PNG or TIFF to share only the rendered figure.
 
 PNG and TIFF use lossless encoding. TIFF offers 8-bit RGB per channel or single-channel 8-bit grayscale with Deflate or no compression. The proof uses a lossless preview of the same canvas. Check the contrast of colored lines and labels in grayscale. JPG and WebP have adjustable quality. The final image uses the originals and excludes editing handles and guides. The maximum side length is 32,767 px, or 16,383 px for WebP. A separate limit of about 100 megapixels applies. Reduce the width if memory is low.
 
-The editor autosaves one current project, including source files and thumbnails, to local IndexedDB. Wait for **已保存到本机** (saved locally). Private browsing, a different profile or cleared site data can make the project unavailable. Avoid editing in multiple windows. Copying the HTML alone leaves your project behind. Save a copy before opening another project.
+**Local projects.** The editor saves the layout, source files and previews in IndexedDB. Pages from a single PDF import, alternate views of the same page and different display ranges of one TIFF share their source bytes. Switching projects saves the current one and starts a fresh undo history. Opening a file adds a separate project to your list. Wait for **已保存到本机** (saved locally). A different browser profile, private browsing or clearing site data can make autosaves unavailable. Edit in one window at a time. Copying the HTML alone leaves your projects behind. Versions 1.1 and earlier cannot open the upgraded local workspace. Save a separate backup of each important figure before an upgrade.
 
-**保存副本** includes the whole library by default. Select **仅包含画布已用素材** (used assets only) to omit unused files while preserving all main panels, split panels and independent insets. Review the contents before sharing. Each included original still contains areas outside the visible crop.
+**保存副本** includes the entire asset library of the current project by default. Select **仅包含画布已用素材** (used assets only) to include main panels, split panels and independent insets while omitting unused files. Each retained source includes its full uncropped data and all pages, even when you placed only one PDF or TIFF page. The file records your page choices and display ranges.
 
 | Action | Shortcut |
 | --- | --- |
@@ -126,7 +144,7 @@ npm run build
 npm run dev
 ```
 
-The development server listens on [127.0.0.1:5178](http://127.0.0.1:5178/). The build runs TypeScript checks and inlines styles, scripts and icons into `dist/index.html`. The development URL and the standalone file have separate local storage.
+The development server listens on [127.0.0.1:5178](http://127.0.0.1:5178/). The build runs TypeScript checks and inlines styles, scripts, icons, PDF decoding resources and fonts into `dist/index.html`. The development URL and the standalone file have separate local storage.
 
 After building, run `npm run test:browser` with an existing Playwright and Chromium installation. Set `PLAYWRIGHT_PATH` to the Playwright `index.mjs` entry and `CHROMIUM_PATH` to the browser executable if needed. The suites use the standalone build by default. Set `TEST_URL` to test a development server or `SNAP_DIR` to keep screenshots.
 

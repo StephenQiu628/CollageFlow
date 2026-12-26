@@ -17,7 +17,7 @@ export async function reload() {
 }
 export async function record(key = 'project:1') {
   await saved()
-  return page.evaluate(async key => {
+  const value = await page.evaluate(async key => {
     const db = await new Promise((resolve,reject) => {
       const q = indexedDB.open('CollageFlow')
       q.onsuccess = () => resolve(q.result)
@@ -32,6 +32,11 @@ export async function record(key = 'project:1') {
       return value instanceof Blob ? value.text() : typeof value === 'string' ? JSON.parse(value) : value.meta
     } finally { db.close() }
   },key)
+  if (key !== 'project:1') return value
+  // Expose the document for comparison to portable v1 manifests and archive
+  // snapshots, but require the downgrade guard on the actual local slot.
+  assert.equal(value.version, 2)
+  return { ...value, version: 1 }
 }
 
 export async function decoded(action = '下载图片') {

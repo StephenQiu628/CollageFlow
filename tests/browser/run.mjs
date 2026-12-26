@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 
 // Each suite gets a fresh process, browser profile, downloads and IndexedDB.
 const suites = [
+  'library', 'pdf-import', 'pdf-export', 'pdf-svg-geometry', 'tiff-import',
   'vector',
   'desktop',
   'rows',

@@ -204,3 +204,30 @@ test('an empty template with valid settings roundtrips without allocating image 
   assert.deepEqual(await readProjectFile(backup), { doc, files: [] })
   assert.deepEqual(rebindAssets(doc, []), doc)
 })
+
+test('PDF selections share original bytes, TIFF windows are projected and damaged metadata is refused', async () => {
+  const { assets, blobs, save } = fixture()
+  const info = { page: 2, count: 3, width: 125, height: 320, rotation: 90 as const,
+    view: [-10, 12, 310, 137] as [number, number, number, number], userUnit: 1 }
+  assets.a = { ...assets.a, mimeType: 'application/pdf', name: 'polymer.pdf', pdf: info }
+  assets.c = { ...assets.a, id: 'c', pdf: { ...info, page: 1 } }
+  assets.b = { ...assets.b, name: 'microscope.tif', mimeType: 'image/tiff',
+    tiff: { bits: 16, pages: 9, page: 2, black: 650, white: 2300 } }
+  blobs.c = blobs.a = new Blob(['%PDF-'], { type: 'application/pdf' })
+  const backup = await save()
+  const { manifest } = await unpack(backup)
+  assert.equal(manifest.blobs.length, 3)
+  assert.equal(manifest.files[0].blob, manifest.files[2].blob)
+  assert.deepEqual((await readProjectFile(backup)).choices, [
+    { pdfPage: 2 }, { tiff: { page: 2, black: 650, white: 2300 } }, { pdfPage: 1 }, {},
+  ])
+  for (const page of [0, -1, 1.5, '2', null, undefined]) {
+    await assert.rejects(readProjectFile(await rewrite(backup, m => { m.files[0].pdfPage = page })))
+  }
+  for (const values of [{ black: -1 }, { white: 65536 }, { white: 650 }, { page: 0 }, { black: '1' }]) {
+    await assert.rejects(readProjectFile(await rewrite(backup, m => { Object.assign(m.files[1].tiff, values) })))
+  }
+  await assert.rejects(readProjectFile(await rewrite(backup, m => { m.files[3].pdfPage = 1 })))
+  await assert.rejects(readProjectFile(await rewrite(backup, m => { m.files[1].type = 'image/png' })))
+  await assert.rejects(readProjectFile(await rewrite(backup, m => { m.files[0].tiff = m.files[1].tiff })))
+})

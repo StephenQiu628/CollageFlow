@@ -1,5 +1,5 @@
 import type { PhotoAsset, Settings } from '../types/collage.ts'
-import { originalBlob } from '../storage/assetStore.ts'
+import { displayBlob, originalBlob } from '../storage/assetStore.ts'
 import type { ExportPlan } from './exportPlan.ts'
 import { insetStroke, type InsetBox, type InsetGeometry } from './insets.ts'
 import { patterns, type AnnotationGeometry } from './annotationInk.ts'
@@ -35,6 +35,7 @@ const presentation = new Set(('fill fill-opacity fill-rule stroke stroke-opacity
   'mask stop-color stop-opacity marker marker-start marker-mid marker-end font font-size font-style font-family ' +
   'font-variant font-weight font-stretch letter-spacing word-spacing text-decoration text-anchor ' +
   'direction writing-mode alignment-baseline dominant-baseline baseline-shift white-space visibility display ' +
+  'mix-blend-mode isolation color-interpolation ' +
   'paint-order vector-effect shape-rendering text-rendering image-rendering transform transform-origin overflow').split(' '))
 const geometry = new Set(('x y x1 y1 x2 y2 cx cy r rx ry fx fy fr dx dy d points width height viewBox ' +
   'preserveAspectRatio lengthAdjust textLength startOffset rotate pathLength offset gradientUnits gradientTransform ' +
@@ -43,9 +44,9 @@ const geometry = new Set(('x y x1 y1 x2 y2 cx cy r rx ry fx fy fr dx dy d points
 
 // A research figure must stay on the frame the author actually proofed.
 // PNG and WebP may carry animation despite their ordinary still-image MIME types.
-function checkStill(data: Uint8Array, mime: string) {
+export function checkStill(data: Uint8Array, mime: string) {
   const bytes = new DataView(data.buffer, data.byteOffset, data.length)
-  const fail = () => { throw new Error('无法确认为静态位图，请先另存为单帧 PNG 或 JPEG 再导出 SVG。') }
+  const fail = () => { throw new Error('无法确认为静态位图，请先另存为单帧 PNG 或 JPEG 再导出。') }
   if (data.length < 12) fail()
   if (mime === 'jpeg' && data[0] === 255 && data[1] === 216) return
   const png = mime === 'png' && bytes.getUint32(0) === 0x89504e47 && bytes.getUint32(4) === 0x0d0a1a0a
@@ -141,6 +142,7 @@ function includePlot(dest: Element, source: string, prefix: string, asset: Photo
   plot.setAttribute('height', String(asset.naturalHeight))
   plot.setAttribute('x', '0')
   plot.setAttribute('y', '0')
+  return plot as SVGSVGElement
 }
 
 function annotation(group: Element, g: AnnotationGeometry) {
@@ -173,6 +175,40 @@ function annotation(group: Element, g: AnnotationGeometry) {
   }
 }
 
+/** Both vector outputs share the exact same CSS isolation, text adjustments,
+ * label baselines, arrowheads, scale bars and annotation clipping. */
+export async function plotForPdf(item: ExportPlan['draws'][number], settings: Settings, g?: InsetGeometry) {
+  const { asset, displayWidth } = g ?? item
+  const placed = await svgPlacement(await originalBlob(asset.id), asset,
+    svgStyle(asset, item.tile, displayWidth, settings, g?.inset))
+  const wrapper = document.implementation.createDocument(ns, 'svg').documentElement
+  // svg2pdf registers gradients across the entire document. Source charts
+  // from a single plotting program often reuse the same local IDs.
+  return includePlot(wrapper, await placed.text(), 'plot-' + crypto.randomUUID() + '-', asset)
+}
+
+function addLabel(root: Element, label: NonNullable<ExportPlan['draws'][number]['label']>, index: number) {
+  const { style, x, y } = label
+  const group = add(root, 'g', { id: 'label-' + (index + 1) })
+  if (style.backing !== 'none') rect(group, label, { fill: style.backing })
+  letters(group, label.text, x + label.originX, y + label.baseline, label.size, style)
+}
+
+export function pdfOverlay(plan: ExportPlan) {
+  const root = document.implementation.createDocument(ns, 'svg').documentElement as unknown as SVGSVGElement
+  root.setAttribute('viewBox', [0, 0, plan.width, plan.height].join(' '))
+  root.setAttribute('width', String(plan.width))
+  root.setAttribute('height', String(plan.height))
+  const defs = add(root, 'defs')
+  plan.draws.forEach(({ label }, index) => { if (label) addLabel(root, label, index) })
+  plan.annotations.forEach(({ ink }, index) => {
+    const id = 'frame-' + index
+    rect(add(defs, 'clipPath', { id }), ink.frame)
+    annotation(add(root, 'g', { 'clip-path': 'url(#' + id + ')' }), ink)
+  })
+  return root
+}
+
 function dataUri(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -190,6 +226,14 @@ export async function renderSvg(plan: ExportPlan, settings: Settings, signal: Ab
   root.setAttribute('viewBox', [0, 0, plan.width, plan.height].join(' '))
   const defs = add(root, 'defs')
   const pixels = new Map<string, string>()
+  // SVG viewers cannot display an embedded PDF page. Sample at the largest
+  // use of each source (including a linked detail), with an explicit floor.
+  const pdfEdges = new Map<string, number>()
+  for (const row of plan.draws) for (const { asset, draw } of [row, ...row.insets]) {
+    if (!asset.pdf) continue
+    const edge = Math.max(draw.imageWidth, draw.imageHeight) / plan.width * mm / 25.4 * 600
+    pdfEdges.set(asset.id, Math.ceil(Math.max(pdfEdges.get(asset.id) ?? 1, edge)))
+  }
   let counter = 0
   function clip(parent: Element, box: InsetBox, radius = 0) {
     const id = 'crop-' + ++counter
@@ -215,7 +259,7 @@ export async function renderSvg(plan: ExportPlan, settings: Settings, signal: Ab
         let id = pixels.get(asset.id)
         if (!id) {
           id = 'bitmap-' + ++counter
-          const file = await originalBlob(asset.id)
+          const file = await displayBlob(asset, pdfEdges.get(asset.id), signal)
           checkStill(new Uint8Array(await file.arrayBuffer()), file.type.slice(6))
           const uri = await dataUri(file)
           if (!/^data:image\/(png|jpeg|webp);base64,/i.test(uri)) throw new Error('请将照片以 PNG、JPEG 或 WebP 重新导入。')
@@ -236,12 +280,7 @@ export async function renderSvg(plan: ExportPlan, settings: Settings, signal: Ab
       await place(clip(frame, g.box), g)
       if (g.weight) rect(frame, insetStroke(g.box, g.weight), pen(g.weight))
     }
-    if (label) {
-      const { style, x, y } = label
-      const group = add(root, 'g', { id: 'label-' + (index + 1) })
-      if (style.backing !== 'none') rect(group, label, { fill: style.backing })
-      letters(group, label.text, x + label.originX, y + label.baseline, label.size, style)
-    }
+    if (label) addLabel(root, label, index)
     progress(index + 1)
   }
   for (const { ink } of plan.annotations) annotation(clip(root, ink.frame), ink)

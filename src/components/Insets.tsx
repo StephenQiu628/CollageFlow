@@ -10,9 +10,9 @@ import { findInsetSpace } from '../engine/insetProof.ts'
 import { effectiveRatio, type TileRect } from '../engine/layout.ts'
 import { usePhotoPreview } from '../hooks/useDetailPreview.ts'
 import { useGesture } from '../hooks/useGestures.ts'
-import type { AddToTile } from '../hooks/useImport.ts'
+import type { AddToTile, ReviseSource } from '../hooks/useImport.ts'
 import { useEditor } from '../state/editor.ts'
-import type { CollageDocument, Inset, PhotoTile } from '../types/collage.ts'
+import { assetName, type CollageDocument, type Inset, type PhotoTile } from '../types/collage.ts'
 import { IconButton, Slider } from './Controls.tsx'
 import { PhotoPicker } from './ReplacePhoto.tsx'
 import './insets.css'
@@ -109,8 +109,8 @@ function InsetLayer({ tile, rect, g, index, active, cropping }: {
   </>
 }
 
-export function InsetSettings({ tile, addToTile, busy }: {
-  tile: PhotoTile; addToTile: AddToTile; busy: boolean
+export function InsetSettings({ tile, addToTile, busy, reviseSource }: {
+  tile: PhotoTile; addToTile: AddToTile; busy: boolean; reviseSource: ReviseSource
 }) {
   const { activeInset, assets, edit, selectInset, doc } = useEditor()
   const [picker, setPicker] = useState<'insert' | 'replace'>()
@@ -179,12 +179,16 @@ export function InsetSettings({ tile, addToTile, busy }: {
         onChange={e => selectInset(tile.id, e.target.value || null)}>
         <option value="">选择小图（{items.length}）</option>
         {items.map((entry, index) => <option key={entry.id} value={entry.id}>
-          {index + 1} · {entry.assetId ? assets[entry.assetId]?.name : '局部放大'}
+          {index + 1} · {entry.assetId ? assetName(assets[entry.assetId]) : '局部放大'}
         </option>)}
       </select>
       {item && <IconButton label="删除小图" onClick={() => update(tile.id, item.id, null)}><Trash2/></IconButton>}
     </div>}
     {item && <div key={item.id} className="inset-edit">
+      {source && (source.tiff || (source.pdf && source.pdf.count > 1)) &&
+        <button className="btn small w-full" disabled={busy || searching} onClick={() => reviseSource(tile, item)}>
+          {source.tiff ? '调整小图 TIFF 显示' : '更换小图 PDF 页面'}
+        </button>}
       <div className="inset-actions">
         <button className="btn small" onClick={() => avoidContent()} disabled={busy || searching}
           title="保留尺寸，尽量避开文字、数据线、取景框和其他小图">{searching ? '正在查找…' : '寻找空白'}</button>

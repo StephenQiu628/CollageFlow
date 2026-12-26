@@ -2,7 +2,8 @@ import { useRef, useState, type ReactNode } from 'react'
 import { ImageUp, Replace, Search } from 'lucide-react'
 import type { ReplaceImage } from '../hooks/useImport.ts'
 import { useEditor } from '../state/editor.ts'
-import type { PhotoTile } from '../types/collage.ts'
+import { assetCaption, assetDimensions, assetName, type PhotoTile } from '../types/collage.ts'
+import { acceptedSources } from '../storage/dropFiles.ts'
 import { Dialog } from './Dialog.tsx'
 import './replace.css'
 
@@ -33,8 +34,9 @@ export function PhotoPicker({ title, onClose, onPick, excludeId, children }: Pic
       if (await onPick(source)) onClose()
       else setError(typeof source === 'string' ? '无法使用这张素材，请重新选择图块。'
         : '无法使用这张图片，请检查文件格式或本地存储空间。')
-    } catch {
-      setError('图片读取失败，请重新选择。')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      setError(error instanceof Error && error.name === 'Error' ? error.message : '图片读取失败，请重新选择。')
     } finally {
       setBusy(false)
     }
@@ -43,13 +45,13 @@ export function PhotoPicker({ title, onClose, onPick, excludeId, children }: Pic
   return <Dialog title={title} close={onClose} busy={busy}>
     <fieldset className="photo-picker" disabled={busy}>
       {children}
-      <input hidden type="file" accept="image/*,.svg" ref={input} aria-label="选择本地图片"
+      <input hidden type="file" accept={acceptedSources} ref={input} aria-label="选择本地图片"
         onChange={e => {
           const file = e.currentTarget.files?.[0]
           e.currentTarget.value = ''
           if (file) void choose(file)
         }}/>
-      <button type="button" className="btn primary w-full" title="实物照片或图表，支持 PNG、JPEG、WebP、SVG 等" onClick={() => input.current?.click()}>
+      <button type="button" className="btn primary w-full" title="支持 PDF、TIFF、PNG、JPEG、WebP、SVG 等" onClick={() => input.current?.click()}>
         <ImageUp/>{busy ? '正在读取图片…' : '从电脑选择图片'}
       </button>
       {error && <p className="picker-error" role="alert">{error}</p>}
@@ -64,11 +66,10 @@ export function PhotoPicker({ title, onClose, onPick, excludeId, children }: Pic
       {results.length ? <div className="picker-grid">
         {results.map(id => {
           const asset = assets[id]
-          const size = asset.naturalWidth + ' × ' + asset.naturalHeight + ' px'
-          return <button key={id} type="button" title={asset.name + ' · ' + size}
-            aria-label={'选择素材 ' + asset.name} onClick={() => void choose(id)}>
+          return <button key={id} type="button" title={[asset.name, assetCaption(asset), assetDimensions(asset)].filter(Boolean).join(' · ')}
+            aria-label={'选择素材 ' + assetName(asset)} onClick={() => void choose(id)}>
             <img src={asset.thumbUrl} alt="" draggable={false} loading="lazy" decoding="async"/>
-            <span className="block truncate">{asset.name}</span>
+            <span className="block truncate">{assetName(asset)}</span>
           </button>
         })}
       </div> : <p>{search ? '没有匹配的文件' : '素材池暂无其他图片'}</p>}

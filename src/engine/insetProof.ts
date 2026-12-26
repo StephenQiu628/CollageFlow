@@ -1,5 +1,5 @@
 import type { AssetsMap, CollageDocument, Inset, PhotoTile } from '../types/collage.ts'
-import { decodeSource, originalBlob } from '../storage/assetStore.ts'
+import { decodeSource, displayBlob } from '../storage/assetStore.ts'
 import { computeImageDrawRect } from './cropMath.ts'
 import { computeLayout } from './layout.ts'
 import { insetGeometry, type InsetBox } from './insets.ts'
@@ -34,7 +34,7 @@ export async function findInsetSpace(doc: CollageDocument, assets: AssetsMap, ti
     const b = placeLabel(doc.settings, tile, rect, doc.settings.canvasWidth, label)
     obstacles.push({ x: b.localX, y: b.localY, width: b.width, height: b.height })
   }
-  const original = await originalBlob(asset.id)
+  const original = await displayBlob(asset, 1600)
   const input = asset.mimeType === svgMime
     ? await svgPlacement(original, asset, svgStyle(asset, tile, draw.imageWidth, doc.settings)) : original
   const src = await decodeSource(input)

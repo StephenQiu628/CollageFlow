@@ -36,9 +36,10 @@ export function rasterBounds(rect: TileRect): TileRect {
 }
 
 export function exportPlan(
-  doc: CollageDocument, assets: AssetsMap, width: number, format: Settings['exportFormat'] | 'image/svg+xml' = doc.settings.exportFormat,
+  doc: CollageDocument, assets: AssetsMap, width: number,
+  format: Settings['exportFormat'] | 'image/svg+xml' | 'application/pdf' = doc.settings.exportFormat,
 ) {
-  const vector = format === 'image/svg+xml'
+  const vector = format === 'image/svg+xml' || format === 'application/pdf'
   const edge = format === 'image/webp' ? MAX_WEBP_EDGE : MAX_EDGE
   if (!Number.isInteger(width) || width < 1 || width > MAX_EDGE) {
     throw new RangeError('请输入 1 至 ' + edge + ' 之间的整数宽度')
@@ -75,13 +76,15 @@ export function exportPlan(
     const ideal = layout.tiles[tile.id]
     const draw = computeImageDrawRect(ideal.width, ideal.height, asset.naturalWidth, asset.naturalHeight, tile.crop)
     const scale = draw.baseScale * tile.crop.scale
-    if (scale > 1.000001 && asset.mimeType !== 'image/svg+xml') upscaled++
-    if (asset.mimeType !== 'image/svg+xml') maxScale = Math.max(scale, maxScale)
+    if (!asset.pdf && asset.mimeType !== 'image/svg+xml') {
+      if (scale > 1.000001) upscaled++
+      maxScale = Math.max(scale, maxScale)
+    }
     if (draw.maxPanX > 1e-6 || draw.maxPanY > 1e-6) cropped++
     const rect = vector ? ideal : rasterBounds(ideal)
     const insets = insetGeometry(tile, ideal, draw, assets, layout.ratioScale)
     for (const g of insets) {
-      if (g.asset.mimeType === 'image/svg+xml') continue
+      if (g.asset.pdf || g.asset.mimeType === 'image/svg+xml') continue
       const factor = g.draw.imageWidth / g.asset.naturalWidth
       maxScale = Math.max(maxScale, factor)
       if (factor > 1.000001) insetUpscaled++
